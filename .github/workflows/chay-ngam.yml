@@ -1,0 +1,33 @@
+name: Công việc chạy ngầm
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      task:
+        description: 'Việc cần chạy ngay (auto = theo lịch)'
+        type: choice
+        default: auto
+        options: [auto, hen-lich, thong-ke, xep-hang, don-bia]
+permissions:
+  contents: read
+concurrency:
+  group: chay-ngam
+  cancel-in-progress: false
+jobs:
+  chay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TASK: ${{ github.event.inputs.task }}
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+      CLOUDINARY_CLOUD_NAME: ${{ secrets.CLOUDINARY_CLOUD_NAME }}
+      CLOUDINARY_API_KEY: ${{ secrets.CLOUDINARY_API_KEY }}
+      CLOUDINARY_API_SECRET: ${{ secrets.CLOUDINARY_API_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --omit=dev --no-audit --no-fund
+      - run: node scripts/chay.js
