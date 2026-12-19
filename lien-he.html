@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><title>Liên hệ - ReadPen</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.f{background:var(--surface);border-radius:14px;padding:18px;box-shadow:0 4px 16px rgba(0,0,0,.06)}.f label.l{display:block;font-size:13px;margin:12px 0 4px}.f input[type=text],.f input[type=email],.f textarea{width:100%;padding:11px;border:1px solid var(--input-line);border-radius:10px;font:inherit}
+.ty{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ty label{border:1px solid var(--line);border-radius:10px;padding:10px;font-size:13px;cursor:pointer;display:flex;gap:6px;align-items:center}.ty label:has(input:checked){background:var(--navy);color:#fff;border-color:var(--navy)}.ty input{accent-color:#E9B35F}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}.ok{background:var(--ok-bg);color:var(--ok-tx);border-radius:10px;padding:12px;margin-top:12px;font-size:14px}
+@media(max-width:520px){.ty{grid-template-columns:1fr}}
+</style></head>
+<body><header id="hd"></header><main class="wrap" style="max-width:640px">
+<h1 style="text-align:center;color:var(--ink);margin-bottom:4px">Liên hệ</h1><p style="text-align:center;color:var(--mute);font-size:14px;margin-top:0">Có vấn đề về truyện, tài khoản, bản quyền? Gửi cho ReadPen ở dưới đây.</p>
+<form class="f" id="f" novalidate><label class="l">Tên của bạn <span style="color:var(--danger)">*</span></label><input type="text" id="n" maxlength="100" autocomplete="name">
+<label class="l">Email của bạn (để ReadPen phản hồi) <span style="color:var(--danger)">*</span></label><input type="email" id="e" maxlength="150" autocomplete="email">
+<label class="l">Phân loại yêu cầu</label><div class="ty"></div>
+<label class="l">Tiêu đề (ngắn gọn)</label><input type="text" id="t" maxlength="200">
+<label class="l">Nội dung chi tiết <span style="color:var(--danger)">*</span></label><textarea id="c" rows="6" maxlength="5000" placeholder="Mô tả rõ tên truyện, chương, vấn đề gặp phải và đính kèm link nếu có."></textarea>
+<input class="hp" type="text" id="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button class="btn" id="s" type="submit" style="width:100%;margin-top:16px;padding:14px">Gửi liên hệ</button><div id="m"></div></form>
+<p style="text-align:center;color:var(--mute);font-size:13px;margin-top:18px">Hoặc gửi email trực tiếp tới: <a href="mailto:readpennovel@gmail.com" style="text-decoration:underline">readpennovel@gmail.com</a></p>
+<p style="text-align:center;font-size:13px"><a href="huong-dan.html" style="color:var(--goldtx);text-decoration:underline">Hướng dẫn</a></p></main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const TY=['Báo vi phạm bản quyền','Báo truyện vi phạm','Lỗi tài khoản / Lỗi đăng truyện','Khiếu nại bản quyền / yêu cầu gỡ','Góp ý khác'];
+document.querySelector('.ty').innerHTML=TY.map((x,i)=>'<label><input type="radio" name="ty" value="'+esc(x)+'" '+(i===4?'checked':'')+'> '+esc(x)+'</label>').join('');
+document.addEventListener('rp-auth',()=>{if(ME){if(!e.value)e.value=ME.email||'';if(!n.value)n.value=(PROFILE&&PROFILE.butdanh)||ME.displayName||''}});
+const f=document.getElementById('f'),m=document.getElementById('m'),n=document.getElementById('n'),e=document.getElementById('e');
+f.onsubmit=async ev=>{
+  ev.preventDefault();m.innerHTML='';const v={ten:n.value.trim(),email:e.value.trim(),loai:f.ty.value,tieude:document.getElementById('t').value.trim(),noidung:document.getElementById('c').value.trim()};
+  if(document.getElementById('hp').value)return;
+  if(!v.ten||!v.email||!v.noidung)return alert('Vui lòng điền tên, email và nội dung.');if(!/^\S+@\S+\.\S+$/.test(v.email))return alert('Email chưa đúng định dạng.');
+  const last=+localStorage.getItem('rp_lh')||0;if(Date.now()-last<60000)return alert('Bạn vừa gửi xong. Vui lòng chờ khoảng 1 phút rồi gửi tiếp.');
+  const b=document.getElementById('s');b.disabled=true;
+  try{await db.collection('lienhe').add({...v,taoAt:SV.serverTimestamp()});localStorage.setItem('rp_lh',Date.now());f.reset();f.ty.value=TY[4];m.innerHTML='<div class="ok">Đã gửi. ReadPen sẽ trả lời qua email của bạn sớm nhất có thể.</div>'}
+  catch(err){console.error(err);alert('Chưa gửi được. Bạn thử lại sau hoặc gửi email trực tiếp nhé.')}
+  b.disabled=false;
+};
+</script></body></html>

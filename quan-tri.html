@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><title>Quản trị - ReadPen</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+html{scroll-behavior:smooth}.doc{max-width:760px;margin:0 auto;padding:18px 20px 10px;overflow-wrap:anywhere}
+.doc h1{font-size:28px;color:var(--ink);margin:6px 0 4px}.doc .sub{color:var(--mute);font-size:13px;margin:0 0 14px}
+.nv{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 22px}.nv a{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:9px 16px;font-weight:600;font-size:14px}.nv a:hover{background:var(--navy);color:#fff}
+.doc section{scroll-margin-top:76px;background:var(--surface);border-radius:14px;padding:18px 20px;box-shadow:0 4px 16px rgba(0,0,0,.05);margin-bottom:16px}
+.doc h2{font-size:20px;color:var(--ink);margin:0 0 10px}.doc h3{font-size:15px;margin:16px 0 4px;color:var(--text)}.doc p,.doc li{font-size:15px;line-height:1.75;color:var(--text)}.doc p{margin:4px 0}.doc ul{margin:4px 0;padding-left:20px}.doc ol{padding-left:20px}
+.doc .ft{text-align:center;margin:20px 0;font-size:14px}.doc .ft a{color:var(--goldtx);text-decoration:underline}
+details{border-top:1px solid var(--line2);padding:2px 0}details:first-of-type{border-top:0}summary{cursor:pointer;font-weight:600;font-size:15px;padding:12px 24px 12px 0;list-style:none;position:relative;color:var(--text)}summary::-webkit-details-marker{display:none}summary:after{content:"+";position:absolute;right:4px;top:10px;font-size:20px;color:var(--goldtx)}details[open] summary:after{content:"−"}details p{margin:0 0 12px;padding-right:8px}
+.st{display:flex;gap:12px;margin:12px 0}.st b.n{flex-shrink:0;width:30px;height:30px;border-radius:50%;background:var(--navy);color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px}.st div{min-width:0}.note{background:var(--warn-bg);border:1px solid var(--warn-line);border-radius:10px;padding:10px 12px;font-size:14px;margin-top:10px}
+</style>
+<style>
+.tb{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:10px;scrollbar-width:none}.tb button{white-space:nowrap;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font:600 13px 'Be Vietnam Pro',sans-serif;color:var(--ink)}.tb button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.r{background:var(--surface);border-radius:12px;padding:12px 14px;margin-bottom:10px;overflow-wrap:anywhere}.r b{color:var(--ink)}.r small{display:block;color:var(--mute);font-size:12px;margin-top:2px}.r p{margin:6px 0;font-size:14px;line-height:1.5}
+.bs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.k{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:7px 12px;font:600 13px 'Be Vietnam Pro',sans-serif}.k.red{color:var(--danger);border-color:var(--danger-line)}.k:disabled{opacity:.4}
+.q{display:flex;gap:8px;margin-bottom:12px}.q input,.q select,.fm input,.fm textarea,.fm select{padding:10px;border:1px solid var(--input-line);border-radius:10px;font:inherit;min-width:0}.q input{flex:1}
+.fm label{display:block;font-size:13px;margin:8px 0 2px;text-align:left}.fm input,.fm textarea,.fm select{width:100%}
+.chip{font-size:12px;border-radius:999px;padding:2px 10px;background:var(--line2);margin-left:6px}.chip.red{background:var(--danger-bg);color:var(--danger-tx)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;max-width:90vw;text-align:center}
+</style></head>
+<body><header id="hd"></header><main class="wrap" style="max-width:900px"><h1 style="font-size:24px;color:var(--ink);margin:0 0 10px">Quản trị</h1><div id="gate" class="msg">Đang kiểm tra quyền...</div><div id="app" style="display:none"><div class="tb" id="tb"></div><div id="body"></div></div></main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const g=id=>document.getElementById(id),body=g('body');let CW=false,R=[],started=false,tab='bc';
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)};
+const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1]];
+const ms=t=>t&&t.toMillis?t.toMillis():0,when=t=>t&&t.toDate?t.toDate().toLocaleString('vi-VN'):'';
+const me=()=>(PROFILE&&PROFILE.butdanh)||ME.displayName||'Admin';
+document.addEventListener('rp-auth',async()=>{
+  if(started)return;
+  if(!ME){g('gate').textContent='Đăng nhập để vào trang Quản trị.';needLogin('quan-tri.html');return}
+  started=true;
+  try{const c=await db.collection('caidat').doc('chuweb').get();CW=c.exists&&c.data().uid===ME.uid}catch(e){}
+  if(!CW&&!(PROFILE&&PROFILE.vaitro==='admin')){g('gate').textContent='Bạn không có quyền vào trang này.';return}
+  g('gate').style.display='none';g('app').style.display='block';
+  g('tb').innerHTML=TABS.filter(t=>!t[2]||CW).map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
+  g('tb').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};go('bc');
+});
+body.onclick=e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](R[+b.dataset.i],b)};
+async function go(t){tab=t;document.querySelectorAll('#tb button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));body.innerHTML='<div class="msg">Đang tải...</div>';R=[];try{await V[t]()}catch(e){console.error(e);body.innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+'). <button class="k" onclick="go(tab)">Thử lại</button></div>'}}
+// ---- tiện ích ----
+function addLog(b,o){const r=db.collection('nhatky').doc();b.set(r,{adminUid:ME.uid,adminTen:me(),hanhDong:o.h,doiTuong:o.d,tenDoiTuong:o.n||'',lyDo:o.r,taoAt:SV.serverTimestamp(),daKhoiPhuc:false});return r.id}
+function notify(b,uid,text,dich){if(uid)b.set(db.collection('tacgia').doc(uid).collection('thongbao').doc(),{loai:'he_thong',noidung:text,dich:dich||'dieu-khoan.html#dang-bai',taoAt:SV.serverTimestamp(),daDoc:false})}
+function ask(title,o={}){return new Promise(res=>{
+  const m=modal(`<button class="x" aria-label="Đóng">×</button><div class="fm"><h3>${esc(title)}</h3>${o.quick?`<label>Chọn nhanh</label><select id="qk"><option value="">—</option>${o.quick.map(x=>`<option>${esc(x)}</option>`).join('')}</select>`:''}<label>${o.label||'Lý do (ít nhất 5 ký tự)'}</label><textarea id="rs" rows="3" maxlength="500"></textarea>${o.days?'<label>Thời hạn khóa</label><select id="dy"><option value="1">1 ngày</option><option value="3">3 ngày</option><option value="7" selected>7 ngày</option><option value="30">30 ngày</option><option value="0">Vô thời hạn</option></select>':''}<br><button class="btn" id="ok">Xác nhận</button></div>`);
+  const q=m.querySelector('#qk');if(q)q.onchange=()=>{if(q.value)m.querySelector('#rs').value=q.value};
+  m.querySelector('.x').onclick=()=>{closeModal();res(null)};
+  m.querySelector('#ok').onclick=()=>{const r=m.querySelector('#rs').value.trim();if(!o.optional&&r.length<5)return alert('Lý do cần ít nhất 5 ký tự.');closeModal();res({r,days:o.days?+m.querySelector('#dy').value:0})}})}
+const lyDo={dao_van:'Đạo văn',noi_dung_cam:'Nội dung cấm',spam:'Spam',sai_the_loai:'Sai thể loại',khac:'Khác'};
+const QK=['Ẩn vì đạo văn','Ẩn vì nội dung cấm','Ẩn vì spam / sai thể loại'];
+const story=async id=>{const s=await db.collection('khotruyen').doc(id).get();return s.exists?{id:s.id,...s.data()}:null};
+async function hideStory(s){const a=await ask('Ẩn truyện "'+s.tentruyen+'"',{quick:QK});if(!a)return;
+  try{const b=db.batch(),lid=addLog(b,{h:'an_truyen',d:{loai:'truyen',truyenId:s.id},n:s.tentruyen,r:a.r});
+  b.update(db.collection('khotruyen').doc(s.id),{congkhai:false,anBoi:true,anBoiUid:ME.uid,anBoiTen:me(),anBoiLyDo:a.r,anBoiAt:SV.serverTimestamp(),anLogId:lid});
+  notify(b,s.tacgia_id,'Truyện '+s.tentruyen+' của bạn đã bị ẩn bởi Admin '+me()+', lý do: '+a.r+'.');await b.commit();toast('Đã ẩn truyện và báo tác giả.');return true}catch(e){console.error(e);toast('Chưa ẩn được: '+(e.code||e.message))}}
+async function restoreStory(s,logId){const a=await ask('Khôi phục truyện "'+s.tentruyen+'"',{label:'Ghi chú (ít nhất 5 ký tự)'});if(!a)return;
+  try{const b=db.batch();addLog(b,{h:'khoi_phuc_truyen',d:{loai:'truyen',truyenId:s.id},n:s.tentruyen,r:a.r});
+  b.update(db.collection('khotruyen').doc(s.id),{congkhai:true,anBoi:false,anBoiUid:SV.delete(),anBoiTen:SV.delete(),anBoiLyDo:SV.delete(),anBoiAt:SV.delete(),anLogId:SV.delete()});
+  if(logId)b.update(db.collection('nhatky').doc(logId),{daKhoiPhuc:true});
+  notify(b,s.tacgia_id,'Truyện '+s.tentruyen+' của bạn đã được khôi phục.','truyen.html?id='+encodeURIComponent(s.id));await b.commit();toast('Đã khôi phục truyện.');return true}catch(e){console.error(e);toast('Chưa khôi phục được: '+(e.code||e.message))}}
+async function delStory(s){if(!confirm('Xóa vĩnh viễn truyện "'+s.tentruyen+'" và mọi chương?'))return;if(!confirm('Xác nhận lần 2: xóa rồi không khôi phục được.'))return;
+  try{const sr=db.collection('khotruyen').doc(s.id),ids=[];for(const c of ['chuong','bannhap','luutru']){(await sr.collection(c).get()).docs.forEach(d=>ids.push(d.ref))}
+  for(let i=0;i<ids.length;i+=400){const b=db.batch();ids.slice(i,i+400).forEach(r=>b.delete(r));await b.commit()}
+  const b=db.batch();addLog(b,{h:'xoa_truyen',d:{loai:'truyen',truyenId:s.id},n:s.tentruyen,r:'Xóa vĩnh viễn bởi chủ web'});b.delete(sr);await b.commit();toast('Đã xóa truyện.');if(/cloudinary\.com/.test(s.biatruyen||''))db.collection('bialoai').add({url:s.biatruyen,truyenId:s.id,uid:ME.uid,lyDo:'xoa_truyen',taoAt:SV.serverTimestamp()}).catch(e=>console.warn('bialoai',e));return true}catch(e){console.error(e);toast('Chưa xóa được: '+(e.code||e.message))}}
+async function discipline(u,kind){const lock=kind==='lock',a=await ask((kind==='warn'?'Cảnh cáo ':lock?'Khóa tạm ':'Mở khóa ')+(u.butdanh||''),{days:lock});if(!a)return;
+  try{const b=db.batch(),lid=addLog(b,{h:kind==='warn'?'canh_cao':lock?'khoa_tam':'mo_khoa',d:{loai:'tacgia',uid:u.id},n:u.butdanh||'',r:a.r+(lock?(a.days?' (khóa '+a.days+' ngày)':' (vô thời hạn)'):'')}),ref=db.collection('tacgia').doc(u.id);
+  const up=kind==='warn'?{trangthai_tacgia:'canh_bao',soCanhBao:(u.soCanhBao||0)+1,hanhDongLogId:lid}:lock?{trangthai_tacgia:'bi_chan',khoaDen:a.days?TS.fromMillis(Date.now()+a.days*864e5):null,hanhDongLogId:lid}:{trangthai_tacgia:'hoat_dong',khoaDen:null,hanhDongLogId:lid};
+  b.update(ref,up);notify(b,u.id,kind==='warn'?'Tài khoản của bạn bị cảnh cáo, lý do: '+a.r+'.':lock?'Quyền sáng tác của bạn bị khóa'+(a.days?' '+a.days+' ngày':'')+', lý do: '+a.r+'.':'Quyền sáng tác của bạn đã được mở lại.');await b.commit();toast('Đã thực hiện.');return true}catch(e){console.error(e);toast('Chưa thực hiện được: '+(e.code||e.message))}}
+const A={};
+// ---- các tab ----
+const V={};
+V.bc=async()=>{
+  body.innerHTML='<div class="q"><select id="st"><option value="moi">Mới</option><option value="dang_xu_ly">Đang xử lý</option><option value="da_xu_ly">Đã xử lý</option><option value="bo_qua">Bỏ qua</option></select></div><div id="ls"><div class="msg">Đang tải...</div></div>';
+  const st=g('st'),load=async()=>{const ls=g('ls');ls.innerHTML='<div class="msg">Đang tải...</div>';
+    try{const r=await db.collection('baocao').where('trangThai','==',st.value).orderBy('taoAt','desc').limit(30).get();R=await Promise.all(r.docs.map(async d=>{const x={id:d.id,...d.data()};x.s=await story(x.truyenId).catch(()=>null);return x}));
+    ls.innerHTML=R.map((x,i)=>`<div class="r"><b>${x.loai==='chuong'?'Chương':'Truyện'}: ${esc(x.s?x.s.tentruyen:x.truyenId)}</b><span class="chip">${lyDo[x.lyDo]||x.lyDo}</span><small>${when(x.taoAt)}${x.xuLyBoi?' • đã có người xử lý':''}</small>${x.ghiChu?`<p>${esc(x.ghiChu)}</p>`:''}${x.ketQua?`<p><i>Kết quả: ${esc(x.ketQua)}</i></p>`:''}<div class="bs"><a class="k" href="${x.loai==='chuong'?'doc.html?id='+encodeURIComponent(x.truyenId)+'&c='+encodeURIComponent(x.chuongId||''):'truyen.html?id='+encodeURIComponent(x.truyenId)}" target="_blank">Mở</a>${x.loai==='truyen'&&x.s&&!x.s.anBoi?`<button class="k red" data-a="hd" data-i="${i}">Ẩn truyện</button>`:''}<button class="k" data-a="s1" data-i="${i}">Đang xử lý</button><button class="k" data-a="s2" data-i="${i}">Đã xử lý</button><button class="k" data-a="s3" data-i="${i}">Bỏ qua</button></div></div>`).join('')||'<div class="msg">Không có báo cáo.</div>'}catch(e){ls.innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+')</div>'}};
+  st.onchange=load;A.hd=async x=>{if(await hideStory(x.s))load()};
+  const set=async(x,t,ask1)=>{let kq='';if(ask1){const a=await ask('Ghi chú kết quả',{optional:true,label:'Kết quả xử lý (không bắt buộc)'});if(!a)return;kq=a.r}try{await db.collection('baocao').doc(x.id).update({trangThai:t,xuLyBoi:ME.uid,xuLyAt:SV.serverTimestamp(),ketQua:kq});load()}catch(e){toast('Chưa cập nhật được.')}};
+  A.s1=x=>set(x,'dang_xu_ly');A.s2=x=>set(x,'da_xu_ly',1);A.s3=x=>set(x,'bo_qua',1);load();
+};
+V.tr=async()=>{
+  body.innerHTML='<div class="q"><input id="q" placeholder="Tìm tên truyện..."><button class="k" id="go">Tìm</button><button class="k" id="hid">Đang bị ẩn</button><button class="k" id="nw">Mới đăng</button><button class="k" id="rpn">Bị báo cáo nhiều</button></div><div id="ls"></div>';
+  const show=()=>{g('ls').innerHTML=R.map((s,i)=>`<div class="r"><b>${esc(s.tentruyen)}</b>${s.nRep?`<span class="chip red">${s.nRep} báo cáo mới</span>`:''}${s.anBoi?'<span class="chip red">Bị ẩn</span>':s.congkhai?'<span class="chip">Công khai</span>':'<span class="chip">Chưa xuất bản</span>'}<small>${esc(s.theloai||'')} • ${s.soChuong||0} chương • ${s.luotDoc||0} lượt đọc</small>${s.anBoi?`<p>Ẩn bởi ${esc(s.anBoiTen||'')}: ${esc(s.anBoiLyDo||'')}</p>`:''}<div class="bs"><a class="k" href="truyen.html?id=${encodeURIComponent(s.id)}" target="_blank">Mở</a>${!s.anBoi?`<button class="k red" data-a="hd" data-i="${i}">Ẩn truyện</button>`:CW?`<button class="k" data-a="rs" data-i="${i}">Khôi phục</button>`:''}${CW?`<button class="k red" data-a="dl" data-i="${i}">Xóa vĩnh viễn</button>`:`<button class="k" data-a="yx" data-i="${i}">Yêu cầu xóa</button>`}</div></div>`).join('')||'<div class="msg">Không có truyện.</div>'};
+  const run=async f=>{try{R=(await f()).docs.map(d=>({id:d.id,...d.data()}));show()}catch(e){g('ls').innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+')</div>'}};
+  g('go').onclick=()=>{const w=tukhoa(g('q').value);if(!w.length)return;run(()=>db.collection('khotruyen').where('tukhoa','array-contains',w[0]).limit(30).get())};
+  g('hid').onclick=()=>run(()=>db.collection('khotruyen').where('anBoi','==',true).limit(50).get());
+  g('nw').onclick=()=>run(()=>db.collection('khotruyen').where('congkhai','==',true).orderBy('chuongMoiNhatAt','desc').limit(30).get());
+  g('rpn').onclick=async()=>{try{const r=await db.collection('baocao').where('trangThai','==','moi').limit(200).get(),c={};r.docs.forEach(d=>{const t=d.data().truyenId;c[t]=(c[t]||0)+1});const ids=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,20);R=(await Promise.all(ids.map(story))).filter(Boolean).map(s=>({...s,nRep:c[s.id]}));show()}catch(e){g('ls').innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+')</div>'}};
+  const ref=async(f)=>{if(await f())g('go').onclick()};
+  A.hd=x=>ref(()=>hideStory(x));A.rs=x=>ref(()=>restoreStory(x));A.dl=x=>ref(()=>delStory(x));
+  A.yx=async x=>{const a=await ask('Yêu cầu xóa vĩnh viễn "'+x.tentruyen+'"');if(!a)return;try{await db.collection('yeucauxoa').add({truyenId:x.id,tenTruyen:x.tentruyen,lyDo:a.r,adminUid:ME.uid,adminTen:me(),trangThai:'cho_duyet',taoAt:SV.serverTimestamp()});toast('Đã gửi yêu cầu cho chủ web.')}catch(e){toast('Chưa gửi được.')}};
+};
+V.tg=async()=>{
+  body.innerHTML='<div class="q"><input id="q" placeholder="Nhập @tên_tài_khoản (username) hoặc mã người dùng"><button class="k" id="go">Tìm</button></div><div id="ls"></div>';
+  g('go').onclick=async()=>{const v=g('q').value.trim().replace(/^@/,'');if(!v)return;try{let r=await db.collection('tacgia').where('username','==',v).limit(5).get();let d=r.docs.map(x=>({id:x.id,...x.data()}));if(!d.length){const x=await db.collection('tacgia').doc(v).get();if(x.exists)d=[{id:x.id,...x.data()}]}R=d;
+    g('ls').innerHTML=d.map((u,i)=>{const can=CW?u.id!==ME.uid:u.vaitro==='tac_gia';return `<div class="r"><b>${esc(u.butdanh||'')}</b> @${esc(u.username||'')}<span class="chip">${esc(u.vaitro||'')}</span><span class="chip ${u.trangthai_tacgia==='bi_chan'?'red':''}">${esc(u.trangthai_tacgia||'')}</span><small>Cảnh cáo: ${u.soCanhBao||0}${u.khoaDen?' • khóa đến '+when(u.khoaDen):''}</small><div class="bs"><a class="k" href="ho-so.html?u=${encodeURIComponent(u.id)}" target="_blank">Hồ sơ</a>${can?`<button class="k" data-a="w" data-i="${i}">Cảnh cáo</button><button class="k red" data-a="l" data-i="${i}">Khóa tạm</button><button class="k" data-a="u" data-i="${i}">Mở khóa</button>`:'<small>Không thao tác được với tài khoản này.</small>'}</div></div>`}).join('')||'<div class="msg">Không tìm thấy.</div>'}catch(e){g('ls').innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+')</div>'}};
+  const f=async(u,k)=>{if(await discipline(u,k))g('go').onclick()};A.w=u=>f(u,'warn');A.l=u=>f(u,'lock');A.u=u=>f(u,'unlock');
+};
+V.kc=async()=>{
+  const r=await db.collection('khangcao').where('trangThai','==','moi').limit(30).get();R=await Promise.all(r.docs.map(async d=>{const x={id:d.id,...d.data()};x.s=await story(x.truyenId).catch(()=>null);return x}));
+  body.innerHTML=R.map((x,i)=>`<div class="r"><b>${esc(x.s?x.s.tentruyen:x.truyenId)}</b><small>${when(x.taoAt)}${x.s&&x.s.anBoiLyDo?' • lý do ẩn: '+esc(x.s.anBoiLyDo):''}</small><p>${esc(x.noiDung)}</p><div class="bs"><a class="k" href="truyen.html?id=${encodeURIComponent(x.truyenId)}" target="_blank">Mở truyện</a><button class="k" data-a="a" data-i="${i}">Trả lời: giữ nguyên ẩn</button><button class="k" data-a="b" data-i="${i}">Trả lời: chấp nhận</button></div></div>`).join('')||'<div class="msg">Không có kháng cáo mới.</div>';
+  const rep=async(x,ok)=>{const a=await ask('Phản hồi kháng cáo'+(ok&&!CW?' (chủ web sẽ khôi phục)':''),{label:'Nội dung phản hồi (ít nhất 5 ký tự)'});if(!a)return;try{const b=db.batch();b.update(db.collection('khangcao').doc(x.id),{trangThai:ok?'chap_nhan':'tu_choi',phanHoi:a.r,xuLyBoi:ME.uid,xuLyAt:SV.serverTimestamp()});notify(b,x.nguoiGui,'Kết quả kháng cáo truyện '+(x.s?x.s.tentruyen:'')+': '+(ok?'được chấp nhận. ':'không được chấp nhận. ')+a.r,'studio.html');await b.commit();toast('Đã phản hồi.');go('kc')}catch(e){toast('Chưa gửi được: '+(e.code||e.message))}};
+  A.a=x=>rep(x,false);A.b=x=>rep(x,true);
+};
+V.tl=async()=>{
+  const ref=db.collection('danhmuc').doc('theloai'),d=await ref.get();let L=(d.data()||{}).danh_sach||[];
+  const draw=()=>{body.innerHTML=`<div class="r"><p>Truyện lưu nguyên chữ thể loại, nên đổi hay xóa thể loại không tự sửa các truyện đã dùng. Giữ nguyên thể loại "Thơ" (hệ thống dựa vào chữ này để tính ngưỡng 200 ký tự).</p></div>`+L.map((x,i)=>`<div class="r" style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span>${esc(x)}</span>${x==='Thơ'?'':`<button class="k red" data-a="d" data-i="${i}">Xóa</button>`}</div>`).join('')+'<div class="q"><input id="nw" placeholder="Thêm thể loại mới"><button class="k" id="ad">Thêm</button></div>';R=L;g('ad').onclick=async()=>{const v=g('nw').value.trim();if(!v||L.includes(v))return;try{await ref.set({danh_sach:[...L,v]});L=[...L,v];draw()}catch(e){toast('Chưa lưu được.')}}};
+  A.d=async x=>{if(!confirm('Xóa thể loại "'+x+'"?'))return;try{const n=L.filter(y=>y!==x);await ref.set({danh_sach:n});L=n;draw()}catch(e){toast('Chưa lưu được.')}};draw();
+};
+V.hs=async()=>{
+  const draw=async()=>{const r=await db.collection('thongbaohethong').orderBy('taoAt','desc').limit(20).get();R=r.docs.map(d=>({id:d.id,...d.data()}));
+    body.innerHTML='<div class="r fm"><label>Nội dung thông báo</label><textarea id="nd" rows="3" maxlength="300"></textarea><label>Trang đích (ví dụ dieu-khoan.html, để trống = Điều khoản)</label><input id="dc" placeholder="dieu-khoan.html"><br><button class="btn" id="sd">Gửi thông báo</button></div>'+R.map((x,i)=>`<div class="r"><p>${esc(x.noidung)}</p><small>${when(x.taoAt)} • ${esc(x.dich||'')}</small><div class="bs"><button class="k red" data-a="x" data-i="${i}">Xóa</button></div></div>`).join('');
+    g('sd').onclick=async()=>{const n=g('nd').value.trim();if(!n)return;try{await db.collection('thongbaohethong').add({noidung:n,dich:g('dc').value.trim()||'dieu-khoan.html',taoAt:SV.serverTimestamp()});toast('Đã gửi.');draw()}catch(e){toast('Chưa gửi được.')}}};
+  A.x=async x=>{if(!confirm('Xóa thông báo này?'))return;try{await db.collection('thongbaohethong').doc(x.id).delete();draw()}catch(e){toast('Chưa xóa được.')}};draw();
+};
+V.yx=async()=>{
+  if(!CW){body.innerHTML='<div class="msg">Yêu cầu xóa vĩnh viễn được tạo ở tab Truyện (nút "Yêu cầu xóa") và do chủ web duyệt.</div>';return}
+  const r=await db.collection('yeucauxoa').orderBy('taoAt','desc').limit(30).get();R=r.docs.map(d=>({id:d.id,...d.data()}));
+  body.innerHTML=R.map((x,i)=>`<div class="r"><b>${esc(x.tenTruyen)}</b><span class="chip">${esc(x.trangThai)}</span><small>Admin ${esc(x.adminTen)} • ${when(x.taoAt)}</small><p>${esc(x.lyDo)}</p>${x.trangThai==='cho_duyet'?`<div class="bs"><button class="k red" data-a="ok" data-i="${i}">Duyệt và xóa</button><button class="k" data-a="no" data-i="${i}">Từ chối</button></div>`:''}</div>`).join('')||'<div class="msg">Không có yêu cầu.</div>';
+  A.ok=async x=>{const s=await story(x.truyenId);if(s&&!(await delStory(s)))return;try{await db.collection('yeucauxoa').doc(x.id).update({trangThai:'da_duyet'});go('yx')}catch(e){toast('Chưa cập nhật được.')}};
+  A.no=async x=>{try{await db.collection('yeucauxoa').doc(x.id).update({trangThai:'tu_choi'});go('yx')}catch(e){toast('Chưa cập nhật được.')}};
+};
+V.nk=async()=>{
+  const r=await db.collection('nhatky').orderBy('taoAt','desc').limit(50).get();R=r.docs.map(d=>({id:d.id,...d.data()}));
+  body.innerHTML=R.map((x,i)=>`<div class="r"><b>${esc(x.hanhDong)}</b> — ${esc(x.tenDoiTuong||'')}<small>${esc(x.adminTen)} • ${when(x.taoAt)}${x.daKhoiPhuc?' • đã khôi phục':''}</small><p>${esc(x.lyDo)}</p>${x.hanhDong==='an_truyen'&&!x.daKhoiPhuc&&x.doiTuong&&x.doiTuong.truyenId?`<div class="bs"><button class="k" data-a="rs" data-i="${i}">Khôi phục</button></div>`:''}</div>`).join('')||'<div class="msg">Chưa có nhật ký.</div>';
+  A.rs=async x=>{const s=await story(x.doiTuong.truyenId);if(!s)return toast('Truyện không còn tồn tại.');if(await restoreStory(s,x.id))go('nk')};
+};
+V.ad=async()=>{
+  const r=await db.collection('tacgia').where('vaitro','==','admin').get();R=r.docs.map(d=>({id:d.id,...d.data()}));
+  body.innerHTML='<div class="q"><input id="q" placeholder="Nhập @username để thêm admin"><button class="k" id="go">Thêm admin</button></div>'+R.map((u,i)=>`<div class="r"><b>${esc(u.butdanh||'')}</b> @${esc(u.username||'')}<div class="bs"><button class="k red" data-a="dn" data-i="${i}">Hạ xuống tác giả</button></div></div>`).join('')||'<div class="msg">Chưa có admin.</div>';
+  const set=async(id,v)=>{try{await db.collection('tacgia').doc(id).update({vaitro:v});go('ad')}catch(e){toast('Chưa thực hiện được: '+(e.code||e.message))}};
+  A.dn=u=>{if(confirm('Hạ '+(u.butdanh||'')+' xuống tác giả?'))set(u.id,'tac_gia')};
+  g('go').onclick=async()=>{const v=g('q').value.trim().replace(/^@/,'');if(!v)return;const r=await db.collection('tacgia').where('username','==',v).limit(1).get();if(r.empty)return toast('Không tìm thấy @'+v);const d=r.docs[0];if(d.id===ME.uid)return;if(confirm('Thêm '+(d.data().butdanh||v)+' làm admin?'))set(d.id,'admin')};
+};
+V.pen=async()=>{
+  const ref=db.collection('caidat').doc('pen'),d=await ref.get(),c=d.exists?d.data():{};
+  const F=[['penDocMoiChuong','Pen thưởng đọc mỗi chương hợp lệ',1],['penDangChuong','Pen thưởng mỗi chương được đăng (giai đoạn đầu 10, về sau có thể giảm)',10],['penToiDaNgay','Tổng Pen tối đa nhận mỗi ngày (đọc và đăng chương cộng lại)',25],['vinhDanhToiThieu','Mỗi lần vinh danh: tối thiểu (Pen)',1],['vinhDanhToiDa','Mỗi lần vinh danh: tối đa (Pen)',25]];
+  body.innerHTML='<div class="r fm">'+F.map(f=>`<label>${f[1]}</label><input type="number" min="0" id="p_${f[0]}" value="${c[f[0]]!==undefined?c[f[0]]:f[2]}">`).join('')+`<label>Mức vinh danh nhanh (cách nhau bằng dấu phẩy)</label><input id="p_muc" value="${(c.vinhDanhMuc||[5,10,25]).join(',')}"><br><button class="btn" id="sv">Lưu</button></div>`;
+  g('sv').onclick=async()=>{const o={};F.forEach(f=>o[f[0]]=+g('p_'+f[0]).value||0);o.vinhDanhMuc=g('p_muc').value.split(',').map(x=>+x.trim()).filter(x=>x>0);try{await ref.set(o);toast('Đã lưu.')}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}};
+};
+</script></body></html>

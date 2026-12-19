@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tìm kiếm - ReadPen</title><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.sb{background:var(--surface);border-radius:14px;padding:14px;box-shadow:0 4px 16px rgba(0,0,0,.06);margin-bottom:14px}
+.sb .r1{display:flex}.sb .r1 input{flex:1;min-width:0;padding:11px 14px;border:1px solid var(--line);border-radius:999px 0 0 999px;font:inherit}
+.sb .r1 button{border:0;background:var(--navy);border-radius:0 999px 999px 0;padding:0 18px;display:flex;align-items:center}
+.sb .r2{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.sb select{flex:1;min-width:120px;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--surface);font:inherit;font-size:14px}
+.btn-clr{border:1px solid #d49b42;background:var(--gold);color:#0A3560;border-radius:10px;padding:0 16px;min-height:40px;font:inherit;font-size:14px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(233,179,95,.35)}
+.btn-clr:hover{background:#dfa54c}
+.btn-clr:active{transform:translateY(1px)}
+#cnt{color:var(--mute);font-size:13px;margin:0 0 12px}
+.empty{text-align:center;padding:40px 0;color:var(--mute)}.empty svg{opacity:.35;margin-bottom:8px}
+.pg{display:flex;justify-content:center;gap:6px;margin:24px 0;flex-wrap:wrap}.pg button{min-width:36px;height:36px;border:1px solid var(--line);background:var(--surface);border-radius:8px;color:var(--ink);font-weight:600}.pg button.on{background:var(--navy);color:#fff}.pg button:disabled{opacity:.4}
+.hd.hd-no-search .brand.brand-full>span,.hd.hd-no-search .brand.brand-full small{display:block}
+.hd.hd-no-search .brand.brand-full .logo-word{font-size:24px}
+@media(max-width:768px){.hd.hd-no-search .brand.brand-full .logo-word{font-size:19px}.hd.hd-no-search .brand.brand-full small{font-size:10px}}
+</style></head>
+<body><header id="hd"></header>
+<main class="wrap">
+<form class="sb" id="f"><div class="r1"><input id="q" placeholder="Tìm tên truyện..." aria-label="Tìm tên truyện"><button type="submit" aria-label="Tìm kiếm"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l5 5"/></svg></button></div>
+<div class="r2"><select id="tl" aria-label="Thể loại"><option value="">Thể loại: Tất cả</option></select><select id="tt" aria-label="Trạng thái"><option value="">Trạng thái: Tất cả</option><option>Đang ra</option><option>Hoàn thành</option></select><button type="button" class="btn-clr" id="clr-form">Xóa</button></div></form>
+<div id="out"></div></main>
+<footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout({noSearch:true});
+const PER=24,P=new URLSearchParams(location.search),out=document.getElementById('out'),authors={};
+let q=P.get('q')||'',tl=P.get('tl')||'',tt=P.get('tt')||'',page=Math.max(1,parseInt(P.get('p'))||1),all=[],seq=0;
+const $q=document.getElementById('q'),$tl=document.getElementById('tl'),$tt=document.getElementById('tt');
+$q.value=q;$tt.value=tt;
+db.collection('danhmuc').doc('theloai').get().then(s=>{(s.data()?.danh_sach||[]).forEach(g=>$tl.add(new Option(g,g)));$tl.value=tl}).catch(()=>{});
+function resetForm(){$q.value='';$tl.value='';$tt.value='';$q.focus()}
+function url(){const p=new URLSearchParams({q:q.trim(),p:page});if(tl)p.set('tl',tl);if(tt)p.set('tt',tt);history.replaceState(null,'','?'+p)}
+function valid(){return q.trim().length>=2&&tukhoa(q).length>0}
+async function search(){
+  const my=++seq;url();
+  if(!valid()){out.innerHTML='<div class="empty">Điều kiện tìm quá ngắn hoặc không thích hợp</div>';return}
+  out.innerHTML='<div class="empty">Đang tìm...</div>';
+  const w=tukhoa(q);
+  try{
+    const r=await db.collection('khotruyen').where('congkhai','==',true).where('tukhoa','array-contains',w[0]).limit(300).get();
+    if(my!==seq)return;
+    all=r.docs.map(d=>({id:d.id,...d.data()})).filter(s=>w.slice(1).every(x=>(s.tukhoa||[]).some(k=>k.startsWith(x)))&&(!tl||s.theloai===tl)&&(!tt||s.trangthai===tt)).sort((a,b)=>(b.luotDoc||0)-(a.luotDoc||0));
+    const mp=Math.max(1,Math.ceil(all.length/PER));if(page>mp)page=mp;
+    show();
+  }catch(e){console.error(e);out.innerHTML='<div class="empty">Không tải được. <button class="btn" onclick="search()">Thử lại</button></div>'}
+}
+async function show(){
+  url();
+  if(!all.length){out.innerHTML=`<p id="cnt">Tìm thấy 0 tác phẩm phù hợp</p><div class="empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#0A3560" stroke-width="1.6"><path d="M2 5c3-1 6-1 10 2 4-3 7-3 10-2v13c-3-1-6-1-10 2-4-3-7-3-10-2z"/><path d="M12 7v13"/></svg><div>Không tìm thấy truyện nào cho "${esc(q.trim())}"</div></div>`;return}
+  const items=all.slice((page-1)*PER,page*PER),my=seq;
+  await Promise.all([...new Set(items.map(s=>s.tacgia_id).filter(Boolean))].filter(i=>!(i in authors)).map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();authors[i]=a.exists?a.data().butdanh:null}catch(e){authors[i]=null}}));
+  if(my!==seq)return;
+  const n=Math.ceil(all.length/PER),pgs=[];
+  for(let i=1;i<=n;i++)if(i===1||i===n||Math.abs(i-page)<=1)pgs.push(i);else if(pgs[pgs.length-1]!=='…')pgs.push('…');
+  out.innerHTML=`<p id="cnt">Tìm thấy ${all.length} tác phẩm phù hợp</p><div class="grid">${items.map(s=>cardHtml(s,authors[s.tacgia_id])).join('')}</div>`+(n>1?`<nav class="pg" aria-label="Phân trang"><button ${page<2?'disabled':''} data-p="${page-1}" aria-label="Trang trước">&lt;</button>${pgs.map(x=>x==='…'?'<span>…</span>':`<button class="${x===page?'on':''}" data-p="${x}">${x}</button>`).join('')}<button ${page>=n?'disabled':''} data-p="${page+1}" aria-label="Trang sau">&gt;</button></nav>`:'');
+  out.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=+b.dataset.p;show();scrollTo(0,0)});
+}
+document.getElementById('clr-form').onclick=resetForm;
+document.getElementById('f').onsubmit=e=>{e.preventDefault();q=$q.value;tl=$tl.value;tt=$tt.value;page=1;search()};
+search();
+</script></body></html>

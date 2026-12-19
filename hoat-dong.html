@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><title>Hoạt động - ReadPen</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.tb{display:flex;gap:6px;margin-bottom:14px}.tb button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:10px;font-weight:600;color:var(--ink)}.tb button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.r{display:flex;gap:12px;align-items:center;background:var(--surface);border-radius:12px;padding:10px;margin-bottom:10px}.r .th{width:56px;flex-shrink:0}.r .m{min-width:0;flex:1}.r b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.r .bs{display:flex;gap:6px;flex-shrink:0}
+.k{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px 'Be Vietnam Pro',sans-serif;white-space:nowrap}.k.p{background:var(--navy);color:#fff;border-color:var(--navy)}
+.more{display:block;margin:12px auto}.bar2{display:flex;align-items:center;gap:8px;margin-top:6px}.bar2 i{flex:1;height:6px;border-radius:99px;background:var(--line2);overflow:hidden}.bar2 b{display:block;height:100%;background:var(--navy);border-radius:99px}.bar2 span{font-size:12px;font-weight:600;color:var(--ink);min-width:36px;text-align:right}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
+@media(max-width:520px){.r .bs{flex-direction:column}.r small{white-space:normal}}
+</style></head>
+<body><header id="hd"></header><main class="wrap" style="max-width:820px"><div class="tb" id="tb"><button data-t="dd" class="on">Đang đọc</button><button data-t="yt">Yêu thích</button></div><div id="ls"></div></main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const ls=document.getElementById('ls'),inc=firebase.firestore.FieldValue.increment;let tab='dd',started=false;
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)};
+const T={dd:{col:'dangdoc',ord:'capNhatAt',rows:[],last:null,more:false,done:false,empty:'Chưa đọc truyện nào.'},yt:{col:'yeuthich',ord:'thichAt',rows:[],last:null,more:false,done:false,empty:'Chưa yêu thích truyện nào.'}};
+const cname=t=>String(t||'').replace(/^\s*Chương\s*\d+\s*[:.\-–—]?\s*/i,'');
+document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){ls.innerHTML='<div class="msg">Đăng nhập để xem hoạt động của bạn.</div>';needLogin('hoat-dong.html');return}started=true;go('dd')});
+document.getElementById('tb').onclick=e=>{if(e.target.dataset.t)go(e.target.dataset.t)};
+async function go(t){tab=t;document.querySelectorAll('#tb button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(!T[t].done){ls.innerHTML='<div class="msg">Đang tải...</div>';await more(t)}else paint()}
+async function more(t){
+  const T1=T[t];
+  try{
+    let q=db.collection('tacgia').doc(ME.uid).collection(T1.col).orderBy(T1.ord,'desc');if(T1.last)q=q.startAfter(T1.last);
+    const r=await q.limit(20).get();if(r.docs.length)T1.last=r.docs[r.docs.length-1];T1.more=r.docs.length===20;T1.done=true;
+    const rows=await Promise.all(r.docs.map(async d=>{const x=d.data(),id=t==='dd'?x.truyenId||d.id:d.id;
+      try{const s=await db.collection('khotruyen').doc(id).get();if(!s.exists||s.data().congkhai!==true)return t==='yt'?{gone:true,id}:null;
+        const o={id,s:{id,...s.data()},x};
+        if(t==='yt'){try{const d2=await db.doc('tacgia/'+ME.uid+'/dangdoc/'+id).get();o.x=d2.exists?d2.data():null}catch(e){o.x=null}}
+        if(t==='dd'){try{const c=await db.collection('khotruyen').doc(id).collection('chuong').doc(x.chuongId).get();o.cn=c.exists?c.data().tenchuong:''}catch(e){o.cn=''}}
+        return o}catch(e){return null}}));
+    T1.rows=T1.rows.concat(rows.filter(Boolean));
+  }catch(e){console.error(e);ls.innerHTML='<div class="msg">Không tải được. <button class="btn" onclick="go(tab)">Thử lại</button></div>';return}
+  if(tab===t)paint();
+}
+const pct=r=>{const x=r.x;if(!x)return 0;if(x.daDocHet)return 100;const tot=Math.max(r.s.soChuong||0,x.thutuDangDoc||1,1);return Math.max(0,Math.min(100,Math.round(((Math.max(1,x.thutuDangDoc||1)-1)+(x.tiLe||0)/100)/tot*100)))};
+const bar=r=>{const p=pct(r);return `<div class="bar2" role="progressbar" aria-valuenow="${p}" aria-valuemin="0" aria-valuemax="100" aria-label="Tiến độ đọc"><i><b style="width:${p}%"></b></i><span>${p}%</span></div>`};
+function paint(){
+  const T1=T[tab],rows=T1.rows.filter(r=>!r.gone);
+  if(!rows.length&&!T1.more){ls.innerHTML='<div class="msg">'+T1.empty+'</div>';return}
+  ls.innerHTML=rows.map(r=>{const s=r.s,h='truyen.html?id='+encodeURIComponent(r.id),th='<div class="th">'+coverHtml(s.tentruyen,s.biatruyen)+'</div>';
+    if(tab==='dd'){const x=r.x,n=x.thutuDangDoc||1,tot=s.soChuong||n;return `<div class="r">${th}<div class="m"><b>${esc(s.tentruyen)}</b><small>Đang đọc tới Chương ${n}: ${esc(cname(r.cn)||'')}</small><small>Đã đọc ${Math.min(x.daDocHet?tot:n,tot)} / ${tot} chương</small>${bar(r)}</div><div class="bs"><a class="k p" href="doc.html?id=${encodeURIComponent(r.id)}&c=${encodeURIComponent(x.chuongId)}">Đọc tiếp</a></div></div>`}
+    return `<div class="r">${th}<div class="m"><b>${esc(s.tentruyen)}</b><small>${esc(s.theloai||'')}</small>${bar(r)}</div><div class="bs"><a class="k p" href="${h}">Đọc</a><button class="k" data-u="${esc(r.id)}">♡ Bỏ thích</button></div></div>`}).join('')+(T1.more?'<button class="k more" id="mr">Xem thêm</button>':'');
+  const m=document.getElementById('mr');if(m)m.onclick=()=>{m.disabled=true;more(tab)};
+  ls.querySelectorAll('[data-u]').forEach(b=>b.onclick=()=>unlike(b.dataset.u));
+}
+async function unlike(id){
+  const sr=db.collection('khotruyen').doc(id),bt=db.batch();
+  bt.delete(sr.collection('nguoithich').doc(ME.uid));bt.delete(db.doc('tacgia/'+ME.uid+'/yeuthich/'+id));bt.update(sr,{luotThich:inc(-1)});
+  try{await bt.commit();T.yt.rows=T.yt.rows.filter(r=>r.id!==id);paint();toast('Đã bỏ thích.')}catch(e){console.error(e);toast('Chưa bỏ thích được. Thử lại nhé.')}
+}
+</script></body></html>

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReadPen - Every Pen, A World.</title><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8"></head>
+<body><header id="hd"></header>
+<nav class="tabs" id="tabs" aria-label="Xếp hạng"><button class="tab" data-t="doc">Đọc nhiều</button><button class="tab" data-t="moi">Mới</button><button class="tab" data-t="hoanthanh">Hoàn thành</button></nav>
+<main class="wrap"><div id="grid" class="grid"></div><div id="note" class="msg" style="display:none"></div></main>
+<footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const TABS=['doc','moi','hoanthanh'],cache={},authors={};let tab=sessionStorage.getItem('rp_tab')||'doc',list=[];
+const base=()=>db.collection('khotruyen').where('congkhai','==',true);
+const Q={doc:()=>base().orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs),
+moi:()=>base().orderBy('chuongMoiNhatAt','desc').limit(60).get().then(r=>r.docs.filter(d=>(d.data().soChuong||0)<10).slice(0,12)),
+hoanthanh:()=>base().where('trangthai','==','Hoàn thành').orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs)};
+async function load(t){
+  tab=t;sessionStorage.setItem('rp_tab',t);document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  const g=document.getElementById('grid'),n=document.getElementById('note');n.style.display='none';
+  if(!cache[t]){g.innerHTML='';n.textContent='Đang tải...';n.style.display='block';
+    try{const docs=await Q[t]();cache[t]=docs.map(d=>({id:d.id,...d.data()}));
+      await Promise.all([...new Set(cache[t].map(s=>s.tacgia_id).filter(Boolean))].filter(i=>!(i in authors)).map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();authors[i]=a.exists?a.data().butdanh:null}catch(e){authors[i]=null}}));
+    }catch(e){console.error(e);n.innerHTML='Không tải được. <button class="btn" onclick="load(tab)">Thử lại</button>';return}}
+  if(t!==tab)return;list=cache[t];paint();
+}
+function paint(){
+  const g=document.getElementById('grid'),n=document.getElementById('note');
+  const l=list;
+  g.innerHTML=l.map(s=>cardHtml(s,authors[s.tacgia_id])).join('');
+  n.style.display=l.length?'none':'block';n.textContent='Chưa có truyện nào.';
+}
+document.getElementById('tabs').onclick=e=>{if(e.target.dataset.t)load(e.target.dataset.t)};
+let x0=null;document.body.addEventListener('touchstart',e=>x0=e.touches[0].clientX,{passive:true});
+document.body.addEventListener('touchend',e=>{if(x0==null)return;const d=e.changedTouches[0].clientX-x0;x0=null;if(Math.abs(d)<70)return;const i=TABS.indexOf(tab)+(d<0?1:-1);if(TABS[i])load(TABS[i])});
+load(TABS.includes(tab)?tab:'doc');
+</script></body></html>

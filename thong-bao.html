@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><title>Thông báo - ReadPen</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}.h h1{margin:0;font-size:24px;color:var(--ink)}
+.k{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px 'Be Vietnam Pro',sans-serif}
+.n{display:flex;gap:12px;align-items:flex-start;background:var(--surface);border-radius:12px;padding:14px;margin-bottom:8px;cursor:pointer;overflow-wrap:anywhere}.n:hover{background:var(--surface2)}
+.d{width:10px;height:10px;border-radius:50%;flex-shrink:0;margin-top:6px}.d.on{background:#2f7de1}.n div{min-width:0}.n p{margin:0;font-size:14px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.n small{color:var(--mute);font-size:12px}.n.rd p{color:var(--text2)}
+.more{display:block;margin:12px auto}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
+</style></head>
+<body><header id="hd"></header><main class="wrap" style="max-width:720px"><div class="h"><h1>Thông báo</h1><button class="k" id="all">Đánh dấu đã đọc tất cả</button></div><div id="ls"><div class="msg">Đang tải...</div></div></main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const ls=document.getElementById('ls'),AU=firebase.firestore.FieldValue.arrayUnion,DAY=864e5;let items=[],shown=20,xem=0,read=new Set(),started=false;
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)};
+const ms=t=>t&&t.toMillis?t.toMillis():0,uref=()=>db.collection('tacgia').doc(ME.uid);
+const rel=t=>{const d=(Date.now()-t)/1000;return d<60?'Vừa xong':d<3600?Math.floor(d/60)+' phút trước':d<86400?Math.floor(d/3600)+' giờ trước':d<2592000?Math.floor(d/86400)+' ngày trước':fmtDate(new Date(t))};
+const safe=(h,d)=>/^[a-z0-9\-]+\.html(#[\w\-]+)?$/.test(h||'')?h:d;
+document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){ls.innerHTML='<div class="msg">Đăng nhập để xem thông báo.</div>';needLogin('thong-bao.html');return}started=true;load()});
+async function load(){
+  const cfg=Object.assign({tbChuongMoi:true,tbYeuThich:true,tbHeThong:true},PROFILE.caiDat||{}),win=Date.now()-14*DAY;
+  xem=ms(PROFILE.thongBaoXemLuc);read=new Set(PROFILE.tbDaDoc||[]);items=[];
+  const tasks=[];
+  tasks.push((async()=>{const r=await uref().collection('thongbao').orderBy('taoAt','desc').limit(20).get();r.docs.forEach(d=>{const x=d.data();items.push({id:'pv_'+d.id,t:ms(x.taoAt),text:x.noidung||'',href:safe(x.dich,'dieu-khoan.html#dang-bai'),unread:!x.daDoc,pv:d.id})})})());
+  if(cfg.tbHeThong)tasks.push((async()=>{const r=await db.collection('thongbaohethong').orderBy('taoAt','desc').limit(10).get();r.docs.forEach(d=>{const x=d.data();items.push({id:'sys_'+d.id,t:ms(x.taoAt),text:'ReadPen: '+(x.noidung||''),href:safe(x.dich,'dieu-khoan.html')})})})());
+  if(cfg.tbChuongMoi)tasks.push((async()=>{
+    const [yt,dd]=await Promise.all([uref().collection('yeuthich').orderBy('thichAt','desc').limit(10).get(),uref().collection('dangdoc').orderBy('capNhatAt','desc').limit(10).get()]),m={};
+    yt.docs.forEach(d=>m[d.id]={k:'yt',since:ms(d.data().thichAt)});dd.docs.forEach(d=>m[d.id]={k:'dd',since:ms(d.data().capNhatAt)});
+    await Promise.all(Object.keys(m).map(async id=>{try{const s=await db.collection('khotruyen').doc(id).get();if(!s.exists)return;const x=s.data(),t=ms(x.chuongMoiNhatAt);
+      if(x.congkhai!==true||!t||t<win||t<=m[id].since)return;
+      const c=await db.collection('khotruyen').doc(id).collection('chuong').orderBy('thutu','desc').limit(1).get();if(c.empty)return;const cd=c.docs[0],cx=cd.data();if(cx.trangthaichuong&&cx.trangthaichuong!=='da_xuat_ban')return;
+      const n=x.soChuong||cx.thutu||'',nm=String(cx.tenchuong||'').replace(/^\s*Chương\s*\d+\s*[:.\-–—]?\s*/i,'');
+      items.push({id:'ch_'+id+'_'+t,t,text:m[id].k==='dd'?`Truyện ${x.tentruyen} bạn đang đọc vừa ra Chương ${n}: ${nm}.`:`Truyện ${x.tentruyen} vừa ra Chương ${n}: ${nm}.`,href:`doc.html?id=${encodeURIComponent(id)}&c=${encodeURIComponent(cd.id)}&s=0`})}catch(e){}}));
+  })());
+  if(cfg.tbYeuThich)tasks.push((async()=>{
+    const r=await db.collection('khotruyen').where('tacgia_id','==',ME.uid).where('congkhai','==',true).limit(10).get();
+    await Promise.all(r.docs.map(async d=>{try{const l=await d.ref.collection('nguoithich').where('thichAt','>',TS.fromMillis(win)).orderBy('thichAt','desc').limit(5).get();
+      l.docs.forEach(z=>items.push({id:'lk_'+d.id+'_'+z.id,t:ms(z.data().thichAt),text:`Có người đã yêu thích truyện ${d.data().tentruyen} của bạn.`,href:'truyen.html?id='+encodeURIComponent(d.id)}))}catch(e){}}))})());
+  const res=await Promise.allSettled(tasks);res.forEach(x=>{if(x.status==='rejected')console.warn('tb',x.reason)});
+  items.forEach(i=>{if(i.unread===undefined)i.unread=!read.has(i.id)&&i.t>xem});
+  items.sort((a,b)=>b.t-a.t);paint();
+}
+function paint(){
+  if(!items.length){ls.innerHTML='<div class="msg"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#0A3560" stroke-width="1.6" style="opacity:.3" aria-hidden="true"><path d="M6 17V11a6 6 0 1112 0v6l1.5 2h-15zM10 21h4"/></svg><br>Chưa có thông báo nào.</div>';return}
+  ls.innerHTML=items.slice(0,shown).map((i,k)=>`<div class="n${i.unread?'':' rd'}" data-k="${k}" role="link" tabindex="0"><span class="d${i.unread?' on':''}" aria-label="${i.unread?'Chưa đọc':'Đã đọc'}"></span><div><p>${esc(i.text)}</p><small>${rel(i.t)}</small></div></div>`).join('')+(items.length>shown?'<button class="k more" id="mr">Xem thêm</button>':'');
+  const m=document.getElementById('mr');if(m)m.onclick=()=>{shown+=20;paint()};
+  ls.querySelectorAll('.n').forEach(e=>{const go=()=>open(items[+e.dataset.k]);e.onclick=go;e.onkeydown=ev=>{if(ev.key==='Enter')go()}});
+}
+async function open(i){
+  if(i.unread){try{if(i.pv)await uref().collection('thongbao').doc(i.pv).update({daDoc:true});else await uref().update({tbDaDoc:AU(i.id)})}catch(e){console.warn(e)}}
+  location.href=i.href;
+}
+document.getElementById('all').onclick=async()=>{
+  try{const bt=db.batch();bt.update(uref(),{thongBaoXemLuc:SV.serverTimestamp()});items.filter(i=>i.pv&&i.unread).forEach(i=>bt.update(uref().collection('thongbao').doc(i.pv),{daDoc:true}));await bt.commit();xem=Date.now();items.forEach(i=>i.unread=false);paint();toast('Đã đánh dấu đã đọc tất cả.')}catch(e){console.error(e);toast('Chưa thực hiện được.')}
+};
+</script></body></html>

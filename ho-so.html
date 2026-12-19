@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><title>Hồ sơ - ReadPen</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.pf{display:flex;gap:24px;align-items:flex-start;background:var(--surface);border-radius:16px;padding:20px;box-shadow:0 4px 16px rgba(0,0,0,.06)}
+.av{width:120px;height:120px;border-radius:50%;object-fit:cover;background:#154A7C;color:#fff;display:flex;align-items:center;justify-content:center;font:700 44px 'Be Vietnam Pro',sans-serif;overflow:hidden}.av img{width:100%;height:100%;object-fit:cover}
+.pc{text-align:center;flex-shrink:0}.pc .k{margin-top:10px}
+.k{border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:8px 14px;font:600 13px 'Be Vietnam Pro',sans-serif}
+.pi{min-width:0;flex:1;overflow-wrap:anywhere}.pi h1{margin:0;font-size:26px;color:var(--ink)}.un{color:var(--mute);font-size:14px;margin:2px 0 10px}.bio{white-space:pre-line;line-height:1.6;margin:0 0 12px}.st{color:var(--mute);font-size:13px;margin-top:10px}
+h2.t{font-size:18px;color:var(--ink);margin:24px 0 10px}
+.w{display:flex;gap:14px;background:var(--surface);border-radius:12px;padding:12px;margin-bottom:10px;align-items:center}.w .th{width:84px;flex-shrink:0}.w div{min-width:0}.w b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.w small{color:var(--mute)}
+.more{display:block;margin:12px auto}
+.fm label{display:block;text-align:left;font-size:13px;margin-top:8px}.fm input,.fm textarea{width:100%;padding:10px;border:1px solid var(--input-line);border-radius:10px;font:inherit;margin-top:4px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
+@media(max-width:768px){.pf{flex-direction:column;align-items:center;text-align:center}.w .th{width:72px}}
+</style></head>
+<body><header id="hd"></header><main class="wrap" style="max-width:820px" id="app"><div class="msg">Đang tải...</div></main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const app=document.getElementById('app'),Q=new URLSearchParams(location.search).get('u');let UID=null,own=false,P0=null,stories=[],shown=20,started=false;
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2600)};
+const nf=m=>app.innerHTML='<div class="msg">'+m+'<br><br><a class="btn" href="index.html">Về Trang chủ</a></div>';
+document.addEventListener('rp-auth',()=>{if(started)return;UID=Q||(ME&&ME.uid);if(!UID){app.innerHTML='<div class="msg">Đăng nhập để xem hồ sơ của bạn.</div>';needLogin('ho-so.html');return}started=true;own=!!ME&&UID===ME.uid;load()});
+async function load(){
+  try{
+    const d=await db.collection('tacgia').doc(UID).get();if(!d.exists)return nf('Không tìm thấy người dùng này.');P0=d.data();
+    let q=db.collection('khotruyen').where('tacgia_id','==',UID);if(!own)q=q.where('congkhai','==',true);
+    const r=await q.get();stories=r.docs.map(x=>({id:x.id,...x.data()})).sort((a,b)=>((b.ngayTao&&b.ngayTao.toMillis())||0)-((a.ngayTao&&a.ngayTao.toMillis())||0));
+    render();
+  }catch(e){console.error(e);app.innerHTML='<div class="msg">Không tải được. <button class="btn" onclick="load()">Thử lại</button></div>'}
+}
+function render(){
+  const nm=P0.butdanh||'Không xác định',av=String(P0.anhdaidien||'').startsWith('http')?`<img src="${esc(P0.anhdaidien)}" alt="" referrerpolicy="no-referrer">`:esc(nm[0].toUpperCase());
+  const j=P0.ngayThamGia&&P0.ngayThamGia.toDate?P0.ngayThamGia.toDate():null,joined=j?(j.getMonth()+1)+'/'+j.getFullYear():'';
+  app.innerHTML=`<div class="pf"><div class="pc"><div class="av" id="av">${av}</div>${own?'<button class="k" id="chav">Đổi avatar</button>':''}</div>
+<div class="pi"><h1>${esc(nm)}</h1><div class="un">@${esc(P0.username||'')}</div><p class="bio ${P0.gioithieutacgia?'':'dim'}" style="${P0.gioithieutacgia?'':'color:var(--mute)'}">${esc(P0.gioithieutacgia||'Người này chưa viết giới thiệu.')}</p>${own?'<button class="k" id="edit">Sửa hồ sơ</button>':''}<div class="st">${stories.length} tác phẩm${joined?' • Tham gia từ '+joined:''}</div></div></div>
+<h2 class="t">Tác phẩm</h2><div id="ws"></div>`;
+  works();
+  if(own){document.getElementById('edit').onclick=editForm;document.getElementById('chav').onclick=pickAvatar}
+}
+function works(){
+  const w=document.getElementById('ws');if(!stories.length){w.innerHTML='<div class="msg" style="padding:20px">Chưa có tác phẩm nào.</div>';return}
+  w.innerHTML=stories.slice(0,shown).map(s=>`<a class="w" href="truyen.html?id=${encodeURIComponent(s.id)}"><div class="th">${coverHtml(s.tentruyen,s.biatruyen)}</div><div><b>${esc(s.tentruyen)}</b><small>${esc(s.theloai||'')}${own&&!s.congkhai?' • chưa xuất bản':''}</small></div></a>`).join('')+(stories.length>shown?'<button class="k more" id="mr">Xem thêm</button>':'');
+  const m=document.getElementById('mr');if(m)m.onclick=()=>{shown+=20;works()};
+}
+function editForm(){
+  const m=modal(`<button class="x" aria-label="Đóng">×</button><div class="fm"><h3>Sửa hồ sơ</h3><label>Tên hiển thị</label><input id="eN" maxlength="50" value="${esc(P0.butdanh||'')}"><label>Giới thiệu bản thân</label><textarea id="eG" rows="3" maxlength="150">${esc(P0.gioithieutacgia||'')}</textarea><div style="font-size:12px;color:var(--mute);text-align:right" id="eC"></div><br><button class="btn" id="eS">Lưu</button></div>`);
+  const g=m.querySelector('#eG'),c=()=>m.querySelector('#eC').textContent=g.value.length+' / 150 ký tự';c();g.oninput=c;m.querySelector('.x').onclick=closeModal;
+  m.querySelector('#eS').onclick=async()=>{const n=m.querySelector('#eN').value.trim();if(!n)return alert('Nhập tên hiển thị đã.');
+    try{await db.collection('tacgia').doc(UID).update({butdanh:n,gioithieutacgia:g.value.trim()});P0.butdanh=n;P0.gioithieutacgia=g.value.trim();PROFILE.butdanh=n;PROFILE.gioithieutacgia=P0.gioithieutacgia;closeModal();render();paintAvatar();toast('Đã lưu hồ sơ.')}catch(e){console.error(e);toast('Chưa lưu được.')}};
+}
+function pickAvatar(){
+  const i=document.createElement('input');i.type='file';i.accept='image/jpeg,image/png,image/webp';
+  i.onchange=async()=>{const f=i.files[0];if(!f)return;if(!['image/jpeg','image/png','image/webp'].includes(f.type))return alert('Chỉ nhận ảnh JPG, PNG hoặc WebP.');if(f.size>5*1048576)return alert('Ảnh lớn hơn 5 MB.');
+    try{const u=URL.createObjectURL(f),im=new Image();await new Promise((o,x)=>{im.onload=o;im.onerror=x;im.src=u});
+      const c=document.createElement('canvas');c.width=c.height=400;const x=c.getContext('2d'),s=Math.min(im.width,im.height);x.drawImage(im,(im.width-s)/2,(im.height-s)/2,s,s,0,0,400,400);URL.revokeObjectURL(u);
+      const bl=await new Promise(r=>c.toBlob(r,'image/jpeg',.85)),pv=URL.createObjectURL(bl);
+      const m=modal(`<button class="x" aria-label="Đóng">×</button><h3>Ảnh đại diện mới</h3><img src="${pv}" alt="" style="width:160px;height:160px;border-radius:50%;object-fit:cover"><p style="font-size:13px;color:var(--mute)">Ảnh chỉ được tải lên khi bạn bấm Lưu.</p><button class="btn" id="avS">Lưu</button> <button class="k" id="avN">Hủy</button>`);
+      const done=()=>{URL.revokeObjectURL(pv);closeModal()};m.querySelector('.x').onclick=done;m.querySelector('#avN').onclick=done;
+      m.querySelector('#avS').onclick=async()=>{const b=m.querySelector('#avS');b.disabled=true;
+        try{const fd=new FormData();fd.append('file',bl,'avatar.jpg');fd.append('upload_preset','nhandu_bia');
+          const r=await fetch('https://api.cloudinary.com/v1_1/lbcmqtf4/image/upload',{method:'POST',body:fd}),d=await r.json();if(!r.ok||!d.secure_url)throw new Error((d.error&&d.error.message)||'Tải lên thất bại');
+          const url=d.secure_url.replace('/upload/','/upload/f_auto,q_auto/'),old=P0.anhdaidien||'';await db.collection('tacgia').doc(UID).update({anhdaidien:url});
+          if(/cloudinary\.com/.test(old))db.collection('bialoai').add({url:old,truyenId:'',uid:ME.uid,lyDo:'thay_avatar',taoAt:SV.serverTimestamp()}).catch(e=>console.warn('bialoai',e));
+          P0.anhdaidien=url;PROFILE.anhdaidien=url;done();render();paintAvatar();toast('Đã đổi avatar.')}
+        catch(e){console.error(e);b.disabled=false;toast('Chưa đổi được avatar: '+e.message)}};
+    }catch(e){console.error(e);alert('Không đọc được ảnh này.')}};
+  i.click();
+}
+</script></body></html>

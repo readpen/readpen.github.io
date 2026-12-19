@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>ReadPen — Chuyển dữ liệu (tạm thời)</title>
+<style>
+body{margin:0;font-family:system-ui,'Be Vietnam Pro',sans-serif;background:#f5efe6;color:#1a1a1a}
+.wrap{max-width:860px;margin:0 auto;padding:20px}
+h1{color:#0A3560;font-size:24px;margin:0 0 4px}
+.card{background:#fff;border-radius:14px;padding:16px;margin:14px 0;box-shadow:0 4px 16px rgba(0,0,0,.07)}
+button{border:0;border-radius:999px;padding:10px 16px;font-weight:700;cursor:pointer;background:#0A3560;color:#fff;margin:4px 6px 4px 0}
+button.gold{background:#E9B35F;color:#0A3560} button:disabled{opacity:.4;cursor:not-allowed}
+label{display:block;margin:6px 0;font-size:14px}
+#log{background:#0f1b2a;color:#cfe3ff;border-radius:12px;padding:12px;font:13px/1.5 ui-monospace,monospace;white-space:pre-wrap;max-height:420px;overflow:auto}
+.warn{background:#fff3cd;border:1px solid #e6c200;border-radius:10px;padding:10px 12px;font-size:13px}
+small{color:#777}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>ReadPen — Chuyển dữ liệu</h1>
+<small>Trang tạm. Chỉ tài khoản quản trị viên (<code>tacgia.vaitro = admin</code> hoặc <code>chu_web</code>) mới chạy được. <b>Dùng xong hãy xóa file này khỏi kho GitHub.</b></small>
+
+<div class="card">
+  <div id="auth-state">Chưa đăng nhập.</div>
+  <button id="btn-login">Đăng nhập Google</button>
+  <button id="btn-logout" style="display:none">Đăng xuất</button>
+</div>
+
+<div class="card">
+  <label><input type="checkbox" id="chk-real"> <b>CHẠY THẬT</b> (ghi vào Firestore). Bỏ chọn = chỉ chạy thử, chỉ in ra những gì sẽ đổi.</label>
+  <label><input type="checkbox" id="chk-prefix" checked> Bỏ tiền tố "Chương n:" ở tên chương</label>
+  <div class="warn"><b>Đợt 1 (chạy sớm được, không làm hỏng web cũ):</b> Bước 1 và Bước 3. <b>Đợt 2 (chỉ khi chuyển sang web mới):</b> tạo tay <code>caidat/chuweb</code> trong Console → đăng Rules v3 → Bước 2 → chạy lại Bước 3 → Bước 4 → Bước 5. Bước 2 đổi nội dung chương sang HTML nên web cũ sẽ hiện lỗi chữ nếu chạy sớm. Mỗi bước nên <b>chạy thử trước</b>, đọc kết quả, rồi mới tick "CHẠY THẬT" và chạy lại. Bước nào cũng chạy lại được nhiều lần mà không hỏng dữ liệu. Bước 4 và 5 cần <b>đã đăng Rules v3</b> (firestore.rules) và đăng nhập bằng tài khoản chủ web.</div>
+  <p>
+    <button class="gold" data-step="1" disabled>Bước 1 — Danh mục</button>
+    <button class="gold" data-step="2" disabled>Bước 2 — Chương</button>
+    <button class="gold" data-step="3" disabled>Bước 3 — Truyện</button>
+    <button class="gold" data-step="4" disabled>Bước 4 — Tác giả</button>
+    <button class="gold" data-step="5" disabled>Bước 5 — Cài đặt</button>
+  </p>
+</div>
+
+<div id="log">Chờ đăng nhập…</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// ===== CẤU HÌNH — sửa tại đây nếu cần =====
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyBTCRF-ry_AI5-VCFFnZ2fGi2_AAUUXXYw",
+  authDomain: "nhandu-48c8e.firebaseapp.com",
+  projectId: "nhandu-48c8e"
+};
+// Danh sách thể loại CHUẨN (sửa tay nếu muốn). Phải giữ chữ "Thơ".
+const GENRES_NEW = [
+  "Chính kịch - Lịch sử - Bí ẩn",
+  "Bí ẩn - Trinh thám",
+  "Lãng mạn - Chữa lành",
+  "Thiếu niên - Trưởng thành",
+  "Hồi ức - Tản văn",
+  "Thơ"
+];
+const STATUS_NEW = ["Đang ra", "Hoàn thành"];
+
+firebase.initializeApp(FIREBASE_CONFIG);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const FV = firebase.firestore.FieldValue;
+const TS = firebase.firestore.Timestamp;
+
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+function log(m){ logEl.textContent += "\n" + m; logEl.scrollTop = logEl.scrollHeight; }
+function isReal(){ return $('chk-real').checked; }
+function head(t){ log("\n=== " + t + (isReal() ? "  [CHẠY THẬT]" : "  [CHẠY THỬ — chưa ghi gì]") + " ==="); }
+
+// ---------- tiện ích ----------
+function stripVN(s){ return String(s||"").normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase(); }
+function key(s){ return stripVN(s).replace(/[^a-z0-9]+/g,' ').trim(); }
+function tukhoa(title){ const o=new Set(); stripVN(title).split(/[^a-z0-9]+/).filter(Boolean).forEach(w=>{ o.add(w); for(let i=2;i<w.length;i++) o.add(w.slice(0,i)); }); return [...o]; }
+function genreFix(g){ const k=key(g); const hit=GENRES_NEW.find(x=>key(x)===k); return hit||g; }
+function statusFix(v){
+  const t=String(v||"").trim().toLowerCase().replace(/\s+/g,"_");
+  if(["dang_ra","đang_ra","dang_viet","đang_viết","đang_ra"].includes(t)) return "Đang ra";
+  if(["hoan_thanh","hoàn_thành"].includes(t)) return "Hoàn thành";
+  return String(v||"").trim();
+}
+function toHtml(text){
+  const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  const fmt=s=>esc(s).replace(/\*\*([^\n*]+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^\n*]+?)\*/g,'$1<em>$2</em>');
+  return String(text||"").replace(/\r\n/g,'\n').split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean)
+    .map(p=>'<p>'+fmt(p).replace(/\n/g,'<br>')+'</p>').join('');
+}
+const isHtml = s => /<p[\s>]/i.test(String(s||""));
+function stripPrefix(t){ const r=String(t||"").replace(/^\s*Chương\s*\d+\s*[:.\-–—]?\s*/i,"").trim(); return r||t; }
+function tsMillis(v){ return v && v.toMillis ? v.toMillis() : 0; }
+
+// ---------- đăng nhập ----------
+$('btn-login').onclick = async () => { try{ await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()); }catch(e){ log("Lỗi đăng nhập: "+e.message); } };
+$('btn-logout').onclick = () => auth.signOut();
+auth.onAuthStateChanged(async u => {
+  const steps=document.querySelectorAll('[data-step]'); steps.forEach(b=>b.disabled=true);
+  $('btn-login').style.display=u?'none':''; $('btn-logout').style.display=u?'':'none';
+  if(!u){ $('auth-state').textContent="Chưa đăng nhập."; return; }
+  try{
+    const me=await db.collection('tacgia').doc(u.uid).get();
+    const ok=me.exists && ['admin','chu_web'].includes(me.data().vaitro);
+    $('auth-state').textContent = (ok?"Quản trị viên: ":"KHÔNG phải quản trị viên: ") + (u.displayName||u.uid);
+    if(ok){ steps.forEach(b=>b.disabled=false); log("Đã xác nhận quản trị viên. Chọn một bước."); } else log("Tài khoản này không có vaitro = admin/chu_web nên không chạy được.");
+  }catch(e){ log("Không đọc được hồ sơ: "+e.message); }
+});
+
+// ---------- BƯỚC 1: danh mục ----------
+async function step1(){
+  head("BƯỚC 1 — DANH MỤC");
+  const tlRef=db.collection('danhmuc').doc('theloai'), ttRef=db.collection('danhmuc').doc('trangthai');
+  const tl=await tlRef.get(); const old=tl.exists?(tl.data().danh_sach||[]):[];
+  log("Thể loại hiện tại: "+JSON.stringify(old));
+  log("Thể loại mới:     "+JSON.stringify(GENRES_NEW));
+  const tt=await ttRef.get(); log("Trạng thái hiện tại: "+(tt.exists?JSON.stringify(tt.data().danh_sach||[]):"(chưa có)"));
+  log("Trạng thái mới:     "+JSON.stringify(STATUS_NEW));
+  if(isReal()){ await tlRef.set({danh_sach:GENRES_NEW}); await ttRef.set({danh_sach:STATUS_NEW}); log("✔ Đã ghi danh mục."); }
+}
+
+// ---------- BƯỚC 2: chương ----------
+async function step2(){
+  head("BƯỚC 2 — CHƯƠNG");
+  const stories=await db.collection('khotruyen').get();
+  let nUpd=0, nDraft=0, nMove=0;
+  for(const s of stories.docs){
+    const chs=await s.ref.collection('chuong').get();
+    log("\n• Truyện: "+(s.data().tentruyen||s.id)+" ("+chs.size+" chương)");
+    for(const c of chs.docs){
+      const d=c.data(); const st=d.trangthaichuong||'da_xuat_ban';
+      const name=$('chk-prefix').checked?stripPrefix(d.tenchuong):d.tenchuong;
+      const drafts=s.ref.collection('bannhap').doc(c.id);
+      if(st==='nhap'){
+        // chương nháp: chuyển hẳn sang bannhap, xóa khỏi chuong
+        const nd=toHtml(d.bannhap||d.noidung||"");
+        log("   - ["+c.id+"] NHÁP → chuyển sang bannhap, xóa khỏi chuong");
+        if(isReal()){ await drafts.set({tenchuong:name||"",noidung:nd,capNhatAt:TS.now()}); await c.ref.delete(); }
+        nDraft++; continue;
+      }
+      const upd={}; const msgs=[];
+      if(name!==d.tenchuong){ upd.tenchuong=name; msgs.push('tên: "'+d.tenchuong+'" → "'+name+'"'); }
+      if(st==='len_lich'){
+        // chương hẹn lịch: nội dung phải nằm ở bannhap, chuong.noidung để trống
+        const src=d.bannhap||d.noidung||"";
+        if(d.noidung!==""){ upd.noidung=""; msgs.push("noidung → rỗng (hẹn lịch)"); }
+        msgs.push("nội dung hẹn lịch → bannhap");
+        if(isReal()) await drafts.set({tenchuong:name||"",noidung:isHtml(src)?src:toHtml(src),capNhatAt:TS.now()});
+        nMove++;
+      } else {
+        if(d.noidung && !isHtml(d.noidung)){ upd.noidung=toHtml(d.noidung); msgs.push("noidung → HTML"); }
+        const pend=d.bannhap||"";
+        if(pend && pend!==d.noidung){ msgs.push("bản nháp riêng → bannhap"); if(isReal()) await drafts.set({tenchuong:name||"",noidung:isHtml(pend)?pend:toHtml(pend),capNhatAt:TS.now()}); nMove++; }
+      }
+      if('bannhap' in d){ upd.bannhap=FV.delete(); msgs.push("xóa trường bannhap"); }
+      if(!('thutu' in d)) msgs.push("⚠ thiếu thutu");
+      if(msgs.length){ log("   - ["+c.id+"] "+msgs.join("; ")); if(isReal()&&Object.keys(upd).length) await c.ref.update(upd); nUpd++; }
+      else log("   - ["+c.id+"] đã đúng, bỏ qua");
+    }
+  }
+  log("\nTổng: "+nUpd+" chương cập nhật, "+nDraft+" chương nháp chuyển, "+nMove+" bản nháp/hẹn lịch chuyển sang bannhap.");
+}
+
+// ---------- BƯỚC 3: truyện ----------
+async function step3(){
+  head("BƯỚC 3 — TRUYỆN");
+  const stories=await db.collection('khotruyen').get(); let n=0;
+  for(const s of stories.docs){
+    const d=s.data(); const chs=await s.ref.collection('chuong').get();
+    const pub=chs.docs.map(c=>c.data()).filter(c=>(c.trangthaichuong||'da_xuat_ban')==='da_xuat_ban');
+    const last=pub.reduce((m,c)=>Math.max(m,tsMillis(c.ngayxuatban)||tsMillis(c.lichxuatban)),0);
+    const upd={}, msgs=[];
+    const tg=genreFix(d.theloai); if(tg!==d.theloai){ upd.theloai=tg; msgs.push('thể loại "'+d.theloai+'" → "'+tg+'"'); }
+    const ts=statusFix(d.trangthai); if(ts!==d.trangthai){ upd.trangthai=ts; msgs.push('trạng thái "'+d.trangthai+'" → "'+ts+'"'); }
+    if(!GENRES_NEW.includes(tg)) msgs.push("⚠ thể loại không thuộc danh sách chuẩn: "+tg);
+    if(!STATUS_NEW.includes(ts)) msgs.push("⚠ trạng thái không thuộc danh sách chuẩn: "+ts);
+    if(typeof d.congkhai!=='boolean'){ upd.congkhai=true; msgs.push("congkhai thiếu → true"); }
+    if(typeof d.anBoi!=='boolean'){ upd.anBoi=false; msgs.push("anBoi = false"); }
+    const tk=tukhoa(d.tentruyen); if(JSON.stringify(tk)!==JSON.stringify(d.tukhoa||[])){ upd.tukhoa=tk; msgs.push("tukhoa = "+JSON.stringify(tk)); }
+    if(d.soChuong!==pub.length){ upd.soChuong=pub.length; msgs.push("soChuong = "+pub.length); }
+    if(typeof d.luotDoc!=='number'){ upd.luotDoc=0; msgs.push("luotDoc = 0"); }
+    if(typeof d.luotThich!=='number'){ upd.luotThich=0; msgs.push("luotThich = 0"); }
+    if(typeof d.luotChuongCuoi!=='string'){ upd.luotChuongCuoi=""; msgs.push('luotChuongCuoi = ""'); }
+    if(!d.chuongMoiNhatAt){ upd.chuongMoiNhatAt=last?TS.fromMillis(last):TS.now(); msgs.push("chuongMoiNhatAt = "+(last?new Date(last).toLocaleString('vi-VN'):"bây giờ")); }
+    if(!d.ngayTao){ upd.ngayTao=last?TS.fromMillis(last):TS.now(); msgs.push("ngayTao thiếu → đặt"); }
+    log("• "+(d.tentruyen||s.id)+" ["+s.id+"]");
+    if(msgs.length){ msgs.forEach(m=>log("   - "+m)); if(isReal()) await s.ref.update(upd); n++; } else log("   (đã đúng)");
+  }
+  log("\nTổng: "+n+" truyện cập nhật.");
+}
+
+// ---------- BƯỚC 4: tác giả ----------
+async function step4(){
+  head("BƯỚC 4 — TÁC GIẢ");
+  const snap=await db.collection('tacgia').get();
+  const used=new Set(snap.docs.map(d=>d.data().username).filter(Boolean));
+  let n=0;
+  const cw=await db.collection('caidat').doc('chuweb').get();
+  const chuWebUid=cw.exists?cw.data().uid:null;
+  if(!chuWebUid) log("⚠ Chưa có caidat/chuweb (tạo tay trong Console) nên chưa đặt được nhãn chu_web.");
+  for(const a of snap.docs){
+    const d=a.data(); const upd={}, msgs=[];
+    if(chuWebUid && a.id===chuWebUid && d.vaitro!=='chu_web'){ upd.vaitro='chu_web'; msgs.push("vaitro → chu_web (chủ web)"); }
+    if(typeof d.soCanhBao!=='number'){ upd.soCanhBao=0; msgs.push("soCanhBao = 0"); }
+    if(!d.caiDat){ upd.caiDat={tbChuongMoi:true,tbYeuThich:true,tbHeThong:true}; msgs.push("caiDat mặc định (bật cả 3 loại thông báo)"); }
+    if(!d.username){
+      const base=(String(d.email||"").split("@")[0]||"user").toLowerCase().replace(/[^a-z0-9_]/g,"").slice(0,20)||"user";
+      let u; do{ u=base+String(Math.floor(1000+Math.random()*9000)); }while(used.has(u)); used.add(u);
+      upd.username=u; msgs.push("username = "+u);
+    }
+    if(!d.ngayThamGia){ upd.ngayThamGia=TS.now(); msgs.push("ngayThamGia = bây giờ (chưa biết ngày thật)"); }
+    if('email' in d){ upd.email=FV.delete(); msgs.push("XÓA trường email (đang lộ công khai)"); }
+    log("• "+(d.butdanh||a.id)+" ["+a.id+"]");
+    if(msgs.length){ msgs.forEach(m=>log("   - "+m)); if(isReal()){ try{ await a.ref.update(upd); }catch(e){ log("   ✖ bị từ chối (cần Rules v3 mới sửa được hồ sơ người khác): "+e.message); continue; } } n++; } else log("   (đã đúng)");
+  }
+  log("\nTổng: "+n+" hồ sơ cập nhật.");
+  log("\nLƯU Ý: collection admins và readerSettings hãy xóa TAY trong Firebase Console (Rules v3 khóa hai collection này).");
+}
+
+// ---------- BƯỚC 5: cài đặt hệ thống ----------
+async function step5(){
+  head("BƯỚC 5 — CÀI ĐẶT HỆ THỐNG");
+  const penRef=db.collection('caidat').doc('pen');
+  const cur=await penRef.get();
+  const def={ penDocMoiChuong:1, penDocToiDaNgay:25, penDangChuong:10, penDangToiDaChuongNgay:3, vinhDanhMuc:[5,10,25], vinhDanhToiThieu:1, vinhDanhToiDa:1000 };
+  if(cur.exists){ log("caidat/pen đã có: "+JSON.stringify(cur.data())+" (không ghi đè)."); return; }
+  log("Sẽ tạo caidat/pen = "+JSON.stringify(def));
+  if(isReal()){ await penRef.set(def); log("✔ Đã tạo caidat/pen."); }
+}
+
+document.querySelectorAll('[data-step]').forEach(b=>{
+  b.onclick=async()=>{
+    if(isReal() && !confirm("Chạy THẬT bước "+b.dataset.step+"? Dữ liệu sẽ bị thay đổi.")) return;
+    document.querySelectorAll('[data-step]').forEach(x=>x.disabled=true);
+    try{ await ({1:step1,2:step2,3:step3,4:step4,5:step5})[b.dataset.step](); log("\n✔ Xong."); }
+    catch(e){ log("\n✖ LỖI: "+e.message); }
+    document.querySelectorAll('[data-step]').forEach(x=>x.disabled=false);
+  };
+});
+</script>
+</body>
+</html>

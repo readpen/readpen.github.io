@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ReadPen - Every Pen, A World.</title><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.top{display:flex;gap:26px;align-items:flex-start}.top .cv{width:230px;flex-shrink:0}.top .cv .cover{box-shadow:0 8px 24px rgba(10,53,96,.25)}
+.act{display:flex;flex-direction:column;gap:8px;margin-top:12px}.act .btn{padding:13px;font-size:15px;text-align:center}.act .btn.alt{background:var(--surface);color:var(--ink);border:1px solid var(--navy)}
+.inf{min-width:0;flex:1}.inf h1{font-family:'Noto Serif',serif;font-size:28px;line-height:1.25;margin:0 0 6px;color:var(--ink)}
+.inf .au{color:var(--goldtx);font-weight:600}.inf .au:hover{text-decoration:underline}.inf p{margin:8px 0;font-size:14px;color:var(--text2)}
+.sm{display:flex;gap:8px;margin-top:12px;position:relative}.sm button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--ink);font-weight:600}.sm button.on{background:var(--navy);color:#fff}
+.sec{margin-top:26px}.sec h2{font-size:18px;color:var(--ink);margin:0 0 10px}
+.intro{overflow-wrap:anywhere;white-space:pre-line;line-height:1.75;font-size:15px;background:var(--surface);border-radius:12px;padding:14px 16px}.dim{color:var(--mute)}
+.chh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.chh h2{margin:0}
+.chh .tools{display:flex;gap:6px}.chh input{padding:8px 12px;border:1px solid var(--line);border-radius:999px;font:inherit;font-size:13px;width:150px}.chh button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--ink);font-weight:600}
+.chl{background:var(--surface);border-radius:12px;overflow:hidden}.chl a{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line2);font-size:14px}.chl a:hover{background:var(--surface2)}.chl a span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chl a span+span{color:var(--mute);font-size:12px;flex-shrink:0}
+.more{display:block;margin:12px auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 20px;color:var(--ink);font-weight:600}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
+.rp label{display:block;text-align:left;margin:6px 0;font-size:14px}.rp textarea{width:100%;padding:10px;border:1px solid var(--input-line);border-radius:10px;font:inherit;margin:6px 0}
+@media(max-width:768px){.top{flex-direction:column;align-items:center;text-align:center}.top .cv{width:62%;max-width:240px}.inf h1{font-size:23px}.sm{justify-content:center}.chh input{width:120px}}
+</style></head>
+<body><header id="hd"></header>
+<main class="wrap" id="app"><div class="msg">Đang tải...</div></main>
+<footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const ID=new URLSearchParams(location.search).get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment;
+let S=null,CH=[],authorName=null,liked=false,desc=true,shown=50,kw='',resume=null;
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)};
+const notFound=m=>app.innerHTML=`<div class="msg">${m}<br><br><a class="btn" href="index.html">Về Trang chủ</a></div>`;
+const cname=c=>String(c.tenchuong||'').replace(/^\s*Chương\s*\d+\s*[:.\-–—]?\s*/i,'')||c.tenchuong||'';
+async function init(){
+  if(!ID)return notFound('Không tìm thấy truyện này.');
+  try{
+    const d=await db.collection('khotruyen').doc(ID).get();
+    if(!d.exists||d.data().congkhai!==true&&!(ME&&(d.data().tacgia_id===ME.uid||isStaff())))return notFound('Không tìm thấy truyện này.');
+    S={id:d.id,...d.data()};document.title=S.tentruyen+' - ReadPen';
+    const now=Date.now();
+    const cs=await db.collection('khotruyen').doc(ID).collection('chuong').orderBy('thutu').get();
+    CH=cs.docs.map(x=>({id:x.id,...x.data()})).filter(c=>!c.trangthaichuong||c.trangthaichuong==='da_xuat_ban'||(c.trangthaichuong==='len_lich'&&c.lichxuatban&&c.lichxuatban.toMillis()<=now));
+    if(S.tacgia_id){try{const a=await db.collection('tacgia').doc(S.tacgia_id).get();authorName=a.exists?a.data().butdanh:null}catch(e){}}
+    await userState();render();similar();
+  }catch(e){console.error(e);app.innerHTML='<div class="msg">Không tải được. <button class="btn" onclick="init()">Thử lại</button></div>'}
+}
+async function userState(){
+  liked=false;resume=null;if(!ME)return;
+  try{const[l,r]=await Promise.all([db.doc(`tacgia/${ME.uid}/yeuthich/${ID}`).get(),db.doc(`tacgia/${ME.uid}/dangdoc/${ID}`).get()]);liked=l.exists;resume=r.exists?r.data():null}catch(e){}
+}
+function resumeInfo(){
+  if(!resume||!CH.length)return null;
+  let i=CH.findIndex(c=>c.id===resume.chuongId);
+  if(i<0){i=CH.findIndex(c=>c.thutu>=resume.thutuDangDoc);if(i<0)i=CH.length-1}
+  return{c:CH[i],n:i+1,pct:Math.round(resume.tiLe||0),done:!!resume.daDocHet};
+}
+function render(){
+  const r=resumeInfo(),first=CH[0],link=c=>`doc.html?id=${encodeURIComponent(ID)}&c=${encodeURIComponent(c.id)}`;
+  app.innerHTML=`<div class="top"><div class="cv">${coverHtml(S.tentruyen,S.biatruyen)}<div class="act">${first?`<a class="btn" href="${link(first)}&s=0">${r&&r.done?'Đọc lại từ đầu':'Đọc từ đầu'}</a>`:''}${r&&!r.done?`<a class="btn alt" href="${link(r.c)}">Đọc tiếp · Chương ${r.n} · ${r.pct}%</a>`:''}</div></div>
+<div class="inf"><h1>${esc(S.tentruyen)}</h1>${S.tacgia_id&&authorName?`<a class="au" href="ho-so.html?u=${encodeURIComponent(S.tacgia_id)}">${esc(authorName)}</a>`:'<span class="au dim">Không xác định</span>'}
+<p>Thể loại: ${esc(S.theloai||'')} - Trạng thái: ${esc(S.trangthai||'')} - Số chương: ${CH.length} chương</p><p>Lượt đọc: <b id="ld">${fmtNum(S.luotDoc||0)}</b> - Yêu thích: <b id="lt">${fmtNum(S.luotThich||0)}</b></p>
+<div class="sm"><button id="like" class="${liked?'on':''}">${liked?'♥ Đã thích':'♡ Yêu thích'}</button><button id="share">↗ Chia sẻ</button><button id="dots" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;left:auto;right:0"><button class="btn" id="rpt" style="background:var(--surface);color:var(--text);border-radius:0;width:100%;text-align:left">⚑ Báo cáo</button></div></div></div></div>
+<div class="sec"><h2>Giới thiệu</h2>${S.gioithieu&&S.gioithieu.trim()?`<div class="intro">${esc(S.gioithieu)}</div>`:'<div class="intro dim">Không tìm thấy phần giới thiệu tác phẩm này.</div>'}</div>
+<div class="sec"><div class="chh"><h2>Danh sách chương (${CH.length} chương)</h2><div class="tools"><button id="ord"></button><input id="fq" placeholder="Tìm chương..." aria-label="Tìm chương"></div></div><div id="chl"></div></div>
+<div class="sec" id="sim" style="display:none"><h2>Cùng thể loại</h2><div class="grid" id="simg"></div></div>`;
+  document.getElementById('like').onclick=toggleLike;
+  document.getElementById('share').onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname+'?id='+encodeURIComponent(ID)).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'))};
+  document.getElementById('dots').onclick=e=>{e.stopPropagation();document.getElementById('dm').classList.toggle('open')};
+  document.getElementById('rpt').onclick=report;
+  document.getElementById('ord').onclick=()=>{desc=!desc;shown=50;list()};
+  document.getElementById('fq').oninput=e=>{kw=stripVN(e.target.value.trim());shown=50;list()};
+  list();
+}
+function list(){
+  document.getElementById('ord').textContent=desc?'Cũ nhất ↑↓':'Mới nhất ↑↓';
+  const box=document.getElementById('chl');
+  if(!CH.length){box.innerHTML='<div class="intro dim">Các chương hiện không khả dụng cho đọc giả.</div>';return}
+  let a=CH.map((c,i)=>({c,n:i+1}));if(!desc)a.reverse();
+  if(kw)a=a.filter(x=>stripVN('chuong '+x.n+' '+cname(x.c)).includes(kw));
+  const t=a.length;
+  box.innerHTML=`<div class="chl">${a.slice(0,shown).map(x=>{const d=x.c.ngayxuatban||x.c.lichxuatban;return`<a href="doc.html?id=${encodeURIComponent(ID)}&c=${encodeURIComponent(x.c.id)}"><span>Chương ${x.n}: ${esc(cname(x.c))}${x.c.anBoi?' (đã bị ẩn)':''}</span><span>${d?fmtDate(d):''}</span></a>`}).join('')||'<div class="intro dim">Không có chương phù hợp.</div>'}</div>${t>shown?'<button class="more" id="mr">Xem thêm</button>':''}`;
+  const m=document.getElementById('mr');if(m)m.onclick=()=>{shown+=50;list()};
+}
+async function toggleLike(){
+  if(!ME||!PROFILE||!PROFILE.daXacNhan18){sessionStorage.setItem('rp_act','like:'+ID);needLogin(location.href);return}
+  const b=document.getElementById('like');b.disabled=true;
+  const sr=db.collection('khotruyen').doc(ID),nt=sr.collection('nguoithich').doc(ME.uid),yt=db.doc(`tacgia/${ME.uid}/yeuthich/${ID}`),bt=db.batch();
+  if(!liked){bt.set(nt,{thichAt:SV.serverTimestamp()});bt.set(yt,{thichAt:SV.serverTimestamp()});bt.update(sr,{luotThich:inc(1)})}
+  else{bt.delete(nt);bt.delete(yt);bt.update(sr,{luotThich:inc(-1)})}
+  try{await bt.commit();S.luotThich=(S.luotThich||0)+(liked?-1:1);liked=!liked;b.className=liked?'on':'';b.textContent=liked?'♥ Đã thích':'♡ Yêu thích';document.getElementById('lt').textContent=fmtNum(S.luotThich)}
+  catch(e){console.error(e);toast('Chưa lưu được. Thử lại nhé.')}
+  b.disabled=false;
+}
+function report(){
+  if(!ME||!PROFILE||!PROFILE.daXacNhan18){needLogin(location.href);return}
+  const m=modal(`<button class="x" aria-label="Đóng">×</button><div class="rp"><h3>Báo cáo truyện</h3>${[['dao_van','Đạo văn'],['noi_dung_cam','Nội dung cấm'],['spam','Spam'],['sai_the_loai','Sai thể loại'],['khac','Khác']].map((x,i)=>`<label><input type="radio" name="ly" value="${x[0]}" ${i?'':'checked'}> ${x[1]}</label>`).join('')}<textarea id="gc" rows="3" maxlength="500" placeholder="Ghi chú (tùy chọn)"></textarea><button class="btn" id="send">Gửi báo cáo</button></div>`);
+  m.querySelector('.x').onclick=closeModal;
+  m.querySelector('#send').onclick=async()=>{
+    try{await db.collection('baocao').doc(`${ME.uid}_${ID}_0`).set({loai:'truyen',truyenId:ID,lyDo:m.querySelector('input:checked').value,ghiChu:m.querySelector('#gc').value.trim(),nguoiBaoCao:ME.uid,trangThai:'moi',taoAt:SV.serverTimestamp()});closeModal();toast('Cảm ơn bạn. ReadPen sẽ xem xét.')}
+    catch(e){closeModal();toast(e.code==='permission-denied'?'Bạn đã báo cáo truyện này rồi.':'Chưa gửi được.')}
+  };
+}
+async function similar(){
+  try{
+    const r=await db.collection('khotruyen').where('congkhai','==',true).where('theloai','==',S.theloai||'').limit(7).get();
+    const l=r.docs.filter(d=>d.id!==ID).slice(0,6).map(d=>({id:d.id,...d.data()}));if(!l.length)return;
+    const au={};await Promise.all([...new Set(l.map(s=>s.tacgia_id).filter(Boolean))].map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();au[i]=a.exists?a.data().butdanh:null}catch(e){}}));
+    document.getElementById('simg').innerHTML=l.map(s=>cardHtml(s,au[s.tacgia_id])).join('');document.getElementById('sim').style.display='block';
+  }catch(e){console.warn(e)}
+}
+document.addEventListener('rp-auth',async()=>{
+  if(!S)return;await userState();render();similar();
+  const a=sessionStorage.getItem('rp_act');if(a==='like:'+ID){sessionStorage.removeItem('rp_act');if(ME&&PROFILE&&PROFILE.daXacNhan18&&!liked)toggleLike()}
+});
+init();
+</script></body></html>

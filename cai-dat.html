@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><title>Cài đặt - ReadPen</title><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#FDFBF4">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=8">
+<style>
+.c{background:var(--surface);border-radius:14px;padding:16px;box-shadow:0 4px 16px rgba(0,0,0,.06);margin-bottom:16px}.c h2{margin:0 0 6px;font-size:17px;color:var(--ink)}.c p{color:var(--text2);font-size:14px;line-height:1.6;margin:6px 0}
+.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line2);font-size:14px}.sw:first-of-type{border-top:0}
+.sw input{appearance:none;-webkit-appearance:none;width:46px;height:26px;border-radius:99px;background:#ccc;position:relative;flex-shrink:0;cursor:pointer;transition:.2s}.sw input:after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--surface);transition:.2s}.sw input:checked{background:var(--navy)}.sw input:checked:after{left:23px}
+.ths{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.ths button{border:1px solid var(--line);background:var(--surface);color:var(--text);border-radius:999px;padding:10px 18px;font:600 14px 'Be Vietnam Pro',sans-serif}.ths button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.lk a{color:var(--goldtx);text-decoration:underline;margin-right:14px;font-size:14px}
+.dz{border:1px solid var(--danger-line)}.dz h2{color:var(--danger)}.dz label{display:flex;gap:8px;font-size:14px;margin:12px 0}.dz .btn{background:var(--danger-fill)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200;max-width:90vw;text-align:center}
+</style></head>
+<body><header id="hd"></header><main class="wrap" style="max-width:640px" id="app"><div class="msg">Đang tải...</div></main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script>
+mountLayout();
+const app=document.getElementById('app');let started=false;
+const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2800)};
+const OPT=[['tbChuongMoi','Chương mới','Truyện yêu thích hoặc đang đọc ra chương mới'],['tbYeuThich','Được yêu thích','Có người yêu thích tác phẩm của tôi'],['tbHeThong','Hệ thống','Thông báo chung từ ReadPen']];
+document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){app.innerHTML='<div class="msg">Đăng nhập để mở Cài đặt.</div>';needLogin('cai-dat.html');return}started=true;render()});
+function render(){
+  const cfg=Object.assign({tbChuongMoi:true,tbYeuThich:true,tbHeThong:true},PROFILE.caiDat||{}),cw=PROFILE.vaitro==='chu_web';
+  app.innerHTML=`<h1 style="font-size:24px;color:var(--ink)">Cài đặt</h1>
+<div class="c"><h2>Giao diện</h2><p>Chọn chế độ sáng hoặc tối cho toàn bộ ReadPen. Lựa chọn này nhớ theo tài khoản và áp dụng cho mọi trang. Riêng màu nền trang đọc vẫn chỉnh ở nút Aa.</p><div class="ths" id="ths" role="radiogroup" aria-label="Chế độ giao diện">${[['sang','Sáng'],['toi','Tối'],['auto','Theo thiết bị']].map(x=>`<button role="radio" data-m="${x[0]}" aria-checked="${RPTheme.mode()===x[0]}" class="${RPTheme.mode()===x[0]?'on':''}">${x[1]}</button>`).join('')}</div></div>
+<div class="c"><h2>Thông báo</h2><p>Chọn loại thông báo bạn muốn nhận. Thông báo về tài khoản của bạn (truyện bị ẩn, cảnh cáo, khóa, kết quả kháng cáo) luôn được gửi và không tắt được.</p>${OPT.map(o=>`<label class="sw"><span><b>${o[1]}</b><br><small style="color:var(--mute)">${o[2]}</small></span><input type="checkbox" data-k="${o[0]}" ${cfg[o[0]]!==false?'checked':''}></label>`).join('')}</div>
+<div class="c lk"><a href="ho-so.html">Hồ sơ</a><a href="dieu-khoan.html">Điều khoản</a><a href="huong-dan.html">Hướng dẫn</a></div>
+<div class="c dz" id="xoa"><h2>Vùng nguy hiểm</h2><p>Xóa tài khoản <b>không thể hoàn tác</b>: bạn sẽ mất hồ sơ, danh sách yêu thích, vị trí đọc và Pen.</p><p>Những truyện bạn chưa xóa vẫn được hiển thị cho người dùng với tên tác giả "Không xác định". Nếu không muốn như vậy, hãy <a href="studio.html" style="color:var(--goldtx);text-decoration:underline">xóa truyện trước</a>.</p>
+${cw?'<p><b>Tài khoản chủ web không tự xóa được.</b></p>':'<label><input type="checkbox" id="ok"> Tôi hiểu và muốn xóa tài khoản này</label><button class="btn" id="del" disabled>Xóa tài khoản</button>'}</div>`;
+  app.querySelectorAll('[data-m]').forEach(x=>x.onclick=()=>{setTheme(x.dataset.m);app.querySelectorAll('[data-m]').forEach(y=>{const on=y===x;y.classList.toggle('on',on);y.setAttribute('aria-checked',on)});toast('Đã đổi giao diện.')});
+  app.querySelectorAll('[data-k]').forEach(i=>i.onchange=async()=>{try{await db.collection('tacgia').doc(ME.uid).update({['caiDat.'+i.dataset.k]:i.checked});PROFILE.caiDat=Object.assign({},PROFILE.caiDat||{},{[i.dataset.k]:i.checked});toast('Đã lưu.')}catch(e){console.error(e);i.checked=!i.checked;toast('Chưa lưu được.')}});
+  if(!cw){const ok=document.getElementById('ok'),b=document.getElementById('del');ok.onchange=()=>b.disabled=!ok.checked;b.onclick=delAcc}
+  if(location.hash==='#xoa')document.getElementById('xoa').scrollIntoView();
+}
+async function delAcc(){
+  const b=document.getElementById('del');if(!confirm('Xóa tài khoản vĩnh viễn? Bạn sẽ được yêu cầu đăng nhập lại Google để xác nhận.'))return;b.disabled=true;
+  try{
+    await ME.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
+    const ref=db.collection('tacgia').doc(ME.uid);
+    for(const c of ['dangdoc','yeuthich','thongbao']){const r=await ref.collection(c).get();for(let i=0;i<r.docs.length;i+=400){const bt=db.batch();r.docs.slice(i,i+400).forEach(d=>bt.delete(d.ref));await bt.commit()}}
+    await ref.delete();await auth.currentUser.delete();location.href='index.html';
+  }catch(e){console.error(e);b.disabled=false;toast(e.code==='auth/popup-closed-by-user'?'Bạn chưa xác nhận đăng nhập lại.':'Chưa xóa được tài khoản: '+(e.code||e.message))}
+}
+</script></body></html>
