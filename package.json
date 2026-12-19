@@ -1,0 +1,7 @@
+{
+  "name": "readpen-jobs",
+  "private": true,
+  "description": "Công việc chạy ngầm của ReadPen (GitHub Actions + Firebase Admin)",
+  "engines": { "node": ">=20" },
+  "dependencies": { "firebase-admin": "^12.7.0" }
+}
