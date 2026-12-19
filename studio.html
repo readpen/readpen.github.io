@@ -66,16 +66,18 @@ const isTho=()=>{const s=SEL();return stripVN(s?s.theloai:'').trim()==='tho'},mi
 const pubN=()=>CH.filter(c=>c.trangthaichuong==='da_xuat_ban'&&!c.only).length;
 function toHtml(t){const e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');return String(t||'').replace(/\r\n/g,'\n').split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>'<p>'+e(p).replace(/\*\*([^\n*]+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^\n*]+?)\*/g,'$1<em>$2</em>').replace(/\n/g,'<br>')+'</p>').join('')}
 const SAFE={ALLOWED_TAGS:['p','br','strong','em'],ALLOWED_ATTR:[]};
+function tidy(h){const d=document.createElement('div');d.innerHTML=h;d.querySelectorAll('p').forEach(p=>{if(!p.textContent.replace(/[\s\u00a0]/g,'')){p.remove();return}const f=p.firstChild;if(f&&f.nodeType===3)f.textContent=f.textContent.replace(/^\s*#{1,6}\s+/,'')});return d.innerHTML}
+
 function cleanHtml(h){
   const t=document.createElement('div');t.innerHTML=DOMPurify.sanitize(h,{ALLOWED_TAGS:['p','div','br','strong','em','b','i'],ALLOWED_ATTR:[]});
   const ren=(e,tag)=>{const n=document.createElement(tag);while(e.firstChild)n.appendChild(e.firstChild);e.replaceWith(n)};
   t.querySelectorAll('b').forEach(e=>ren(e,'strong'));t.querySelectorAll('i').forEach(e=>ren(e,'em'));t.querySelectorAll('div').forEach(e=>ren(e,'p'));
   let out='',buf='';const fl=()=>{if(buf!=='')out+='<p>'+buf+'</p>';buf=''};
   t.childNodes.forEach(n=>{if(n.nodeName==='P'){fl();out+=n.innerHTML===''?'<p><br></p>':n.outerHTML}else buf+=n.nodeType===3?esc(n.textContent):(n.outerHTML||'')});fl();
-  return DOMPurify.sanitize(out,SAFE);
+  return tidy(DOMPurify.sanitize(out,SAFE));
 }
 function plainLen(h){const d=document.createElement('div');d.innerHTML=h;return [...d.children].map(p=>{p.querySelectorAll('br').forEach(b=>b.replaceWith('\n'));return p.textContent}).join('\n').replace(/\s+$/,'').length}
-const asHtml=x=>DOMPurify.sanitize(/<p[\s>]/i.test(x||'')?x:toHtml(x),SAFE);
+const asHtml=x=>tidy(DOMPurify.sanitize(/<p[\s>]/i.test(x||'')?x:toHtml(x),SAFE));
 const okLeave=()=>{if(!dirty)return true;if(confirm('Chưa lưu, có chắc muốn chuyển? Nội dung chưa lưu sẽ mất.')){dirty=false;return true}return false};
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){g('gate').textContent='Đăng nhập để vào Studio.';needLogin('studio.html');return}started=true;init()});

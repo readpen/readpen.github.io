@@ -15,7 +15,7 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 .tb,.tb2{display:flex;gap:8px;position:relative}.tb{padding:4px 0 8px}
 .k,.tb button,.tb2 button,.act2 button{border:1px solid rgba(128,128,128,.55);background:transparent;color:inherit;border-radius:999px;min-width:40px;height:36px;padding:0 12px;font:600 14px 'Be Vietnam Pro',sans-serif;display:inline-flex;align-items:center;justify-content:center}
 .ct{position:relative;font-family:'Noto Serif',serif;font-size:var(--fs);line-height:var(--lh);padding:18px 0 10px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ct,.ct *{overflow-wrap:anywhere;word-break:break-word;white-space:normal}.in{overflow-wrap:anywhere}.ct p{margin:0 0 1.1em}.ct::after{content:"";position:absolute;inset:0;background-image:var(--wm);pointer-events:none}
+.ct,.ct *{overflow-wrap:anywhere;word-break:break-word;white-space:normal}.in{overflow-wrap:anywhere}.ct p{margin:0 0 .85em}.ct::after{content:"";position:absolute;inset:0;background-image:var(--wm);pointer-events:none}
 .n2{display:flex;justify-content:space-between;align-items:center;margin:18px 0 12px}
 .act2{display:flex;gap:8px;justify-content:center;position:relative;margin-bottom:8px}
 .end{text-align:center;margin:20px 0;line-height:1.7;font-size:14px}.end .k{margin-top:10px}
@@ -49,7 +49,9 @@ const vis=c=>!c.trangthaichuong||c.trangthaichuong==='da_xuat_ban'||(c.trangthai
 const cname=c=>String(c.tenchuong||'').replace(/^\s*Chương\s*\d+\s*[:.\-–—]?\s*/i,'')||c.tenchuong||'';
 const msg=(m,b)=>app.innerHTML=`<div class="in"><p style="padding:60px 0;text-align:center">${m}<br><br>${b||'<a class="k" href="index.html">Về Trang chủ</a>'}</p></div>`;
 function toHtml(t){const e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');return String(t||'').replace(/\r\n/g,'\n').split(/\n\s*\n/).map(p=>p.trim()).filter(Boolean).map(p=>'<p>'+e(p).replace(/\*\*([^\n*]+?)\*\*/g,'<strong>$1</strong>').replace(/(^|[^*])\*([^\n*]+?)\*/g,'$1<em>$2</em>').replace(/\n/g,'<br>')+'</p>').join('')}
-function clean(nd){const h=/<p[\s>]/i.test(nd)?nd:toHtml(nd);return window.DOMPurify?DOMPurify.sanitize(h,{ALLOWED_TAGS:['p','br','strong','em'],ALLOWED_ATTR:[]}):toHtml(new DOMParser().parseFromString(h,'text/html').body.textContent)}
+// Bỏ đoạn rỗng (nguyên nhân giãn cách quá xa) và dấu # đầu dòng do dán từ văn bản Markdown
+function tidy(h){const d=document.createElement('div');d.innerHTML=h;d.querySelectorAll('p').forEach(p=>{if(!p.textContent.replace(/[\s\u00a0]/g,'')){p.remove();return}const f=p.firstChild;if(f&&f.nodeType===3)f.textContent=f.textContent.replace(/^\s*#{1,6}\s+/,'')});return d.innerHTML}
+function clean(nd){const h=/<p[\s>]/i.test(nd)?nd:toHtml(nd);return tidy(window.DOMPurify?DOMPurify.sanitize(h,{ALLOWED_TAGS:['p','br','strong','em'],ALLOWED_ATTR:[]}):toHtml(new DOMParser().parseFromString(h,'text/html').body.textContent))}
 async function loadList(){
   const k='rp_chl_'+ID;try{const c=JSON.parse(sessionStorage.getItem(k)||'null');if(c&&Date.now()-c.t<6e5){LIST=c.l;return null}}catch(e){}
   const r=await db.collection('khotruyen').doc(ID).collection('chuong').orderBy('thutu').get(),full={};LIST=[];
@@ -81,7 +83,7 @@ function render(x){
   const body=x.anBoi?'<p>Chương này đã bị ẩn.</p>':clean(x.noidung||'')||'<p>Chưa có nội dung chương.</p>';
   app.innerHTML=`<div class="in"><div class="l1">${esc(S.theloai||'')}</div><div class="l2">${esc(S.tentruyen)}</div></div>
 <div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><div class="pop" id="ap"></div></div></div></div>
-<div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div><a class="k" href="${home}">Tác phẩm</a></div>
+<div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
 <div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
 ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang giới thiệu để xem truyện khác nhé.<br><a class="k" href="${home}">Về trang giới thiệu</a></div>`:''}</div>`;
   document.querySelector('.l3 b').onclick=ev=>ev.currentTarget.classList.toggle('full');
