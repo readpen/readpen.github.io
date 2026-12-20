@@ -7,7 +7,7 @@ function mountLayout(o={}){
   $('#hd').outerHTML=`<header class="hd${noSearch?' hd-no-search':''}" id="hd"><a class="brand${noSearch?' brand-full':''}" href="index.html" aria-label="Về Trang chủ">${LOGO}<span><div class="logo-word">ReadPen</div><small>Every Pen, A World.</small></span></a>
 ${lite?'<span style="flex:1"></span>':`${o.noSearch?'<span style="flex:1"></span>':`<form class="sbox" id="sform"><input id="sq" placeholder="Tìm truyện..." aria-label="Tìm truyện"><button type="submit" aria-label="Tìm kiếm" title="Tìm kiếm"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M16 16l5 5"/></svg></button></form>`}
 <button class="ib" id="pen" aria-label="Studio">✎</button>`}
-<button class="ib" id="thm" aria-label="Đổi chế độ sáng / tối"></button><button class="ib" id="bell" aria-label="Thông báo">🔔</button><span class="rel" id="auth-area"></span></header>`;
+<button class="ib" id="thm" aria-label="Đổi chế độ sáng / tối"></button><button class="ib" id="bell" aria-label="Thông báo">🔔</button><span class="rel"><button class="ib" id="lng" aria-label="Ngôn ngữ" aria-haspopup="true" aria-expanded="false"></button><div class="pop" id="lmenu"><button data-l="vi">Tiếng Việt (gốc)</button><button data-l="id">Bahasa Indonesia</button><button data-l="en">English</button></div></span><span class="rel" id="auth-area"></span></header>`;
   const f=$('#footer');if(f)f.innerHTML='© ReadPen - Every Pen, A World.';
   if(!noSearch){
     const p=new URLSearchParams(location.search);$('#sq').value=p.get('q')||'';
@@ -18,7 +18,10 @@ ${lite?'<span style="flex:1"></span>':`${o.noSearch?'<span style="flex:1"></span
   }
   $('#thm').onclick=()=>setTheme(RPTheme.dark()?'sang':'toi');paintTheme();
   $('#bell').onclick=()=>{if(location.pathname.endsWith('thong-bao.html'))return;needLogin('thong-bao.html')};
-  document.addEventListener('click',()=>document.querySelectorAll('.pop').forEach(x=>x.classList.remove('open')));
+  document.addEventListener('click',()=>closePops());document.addEventListener('keydown',e=>{if(e.key==='Escape')closePops()});
+  $('#lng').onclick=e=>{e.stopPropagation();togglePop($('#lng'),$('#lmenu'))};$('#lmenu').onclick=e=>e.stopPropagation();
+  document.querySelectorAll('#lmenu [data-l]').forEach(b=>b.onclick=()=>setLang(b.dataset.l));paintLang();loadTranslate();
+  hdh();addEventListener('resize',hdh);addEventListener('load',hdh);
   paintAvatar();
 }
 function goSearch(q,tl,tt){const p=new URLSearchParams();p.set('q',(q||'').trim());if(tl)p.set('tl',tl);if(tt)p.set('tt',tt);p.set('p',1);location.href='tim-kiem.html?'+p}
@@ -28,8 +31,8 @@ function paintAvatar(){
   const a=$('#auth-area');if(!a)return;
   if(!ME){a.innerHTML='<button class="avatar-btn" id="av" aria-label="Đăng nhập"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></button>';$('#av').onclick=e=>{e.stopPropagation();openLogin()};return}
   const nm=PROFILE?.butdanh||ME.displayName||'?';
-  a.innerHTML=`<button class="avatar-btn" id="av" aria-label="Tài khoản">${AV()?`<img src="${esc(AV())}" alt="" referrerpolicy="no-referrer">`:esc(nm[0].toUpperCase())}</button><div class="pop" id="user-menu"><a href="ho-so.html">Hồ sơ</a><a href="hoat-dong.html">Hoạt động</a><a href="dieu-khoan.html">Điều khoản</a><a href="lien-he.html">Liên hệ</a><a href="cai-dat.html">Cài đặt</a>${isStaff()?'<a href="quan-tri.html">Quản trị</a>':''}<button id="thm2" class="mob-only"></button><button id="lo">Đăng xuất</button></div>`;
-  $('#av').onclick=e=>{e.stopPropagation();document.querySelectorAll('.pop').forEach(x=>x.classList.remove('open'));$('#user-menu').classList.toggle('open')};
+  a.innerHTML=`<button class="avatar-btn" id="av" aria-label="Tài khoản" aria-haspopup="true" aria-expanded="false">${AV()?`<img src="${esc(AV())}" alt="" referrerpolicy="no-referrer">`:esc(nm[0].toUpperCase())}</button><div class="pop" id="user-menu"><a href="ho-so.html">Hồ sơ</a><a href="hoat-dong.html">Hoạt động</a><a href="dieu-khoan.html">Điều khoản</a><a href="lien-he.html">Liên hệ</a><a href="cai-dat.html">Cài đặt</a>${isStaff()?'<a href="quan-tri.html">Quản trị</a>':''}<button id="thm2" class="mob-only"></button><button id="lo">Đăng xuất</button></div>`;
+  $('#av').onclick=e=>{e.stopPropagation();togglePop($('#av'),$('#user-menu'))};
   $('#user-menu').onclick=e=>e.stopPropagation();
   $('#thm2').onclick=()=>{setTheme(RPTheme.dark()?'sang':'toi');$('#user-menu').classList.remove('open')};paintTheme();
   $('#lo').onclick=async()=>{await auth.signOut();openLogin()};
@@ -68,3 +71,25 @@ const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-wid
 function paintTheme(){const d=RPTheme.dark(),b=$('#thm'),m=$('#thm2');if(b){b.innerHTML=d?SUN:MOON;b.title=d?'Chuyển sang chế độ sáng':'Chuyển sang chế độ tối'}if(m)m.textContent=d?'☀ Chế độ sáng':'☾ Chế độ tối'}
 function setTheme(m){RPTheme.set(m);if(ME&&PROFILE){PROFILE.caiDat=Object.assign({},PROFILE.caiDat||{},{giaoDien:m});db.collection('tacgia').doc(ME.uid).update({'caiDat.giaoDien':m}).catch(e=>console.warn('theme',e))}}
 document.addEventListener('rp-theme',paintTheme);
+
+// ---- menu nổi: bấm lại nút để đóng, bấm ra ngoài hoặc nhấn Esc cũng đóng ----
+function closePops(){document.querySelectorAll('.pop.open').forEach(x=>x.classList.remove('open'));document.querySelectorAll('[aria-expanded]').forEach(b=>b.setAttribute('aria-expanded','false'))}
+function togglePop(btn,menu){const was=menu.classList.contains('open');closePops();if(!was){menu.classList.add('open');btn.setAttribute('aria-expanded','true')}}
+// ---- chiều cao header (để thanh tab dính biết đặt ở đâu) ----
+function hdh(){const h=document.getElementById('hd');if(h)document.documentElement.style.setProperty('--hd-h',h.offsetHeight+'px')}
+// ---- dịch toàn trang bằng Google Website Translator (VI gốc / ID / EN). Nội dung chương và bản nháp được đánh dấu translate="no" nên không gửi đi dịch ----
+const LANG=()=>{try{return localStorage.getItem('rp_lang')||'vi'}catch(e){return'vi'}};
+function paintLang(){const b=$('#lng');if(b){b.textContent=LANG().toUpperCase();b.title='Ngôn ngữ: '+LANG().toUpperCase()}}
+function setLang(l){
+  try{localStorage.setItem('rp_lang',l)}catch(e){}
+  const past='expires=Thu, 01 Jan 1970 00:00:00 UTC;path=/';
+  document.cookie='googtrans=;'+past;document.cookie='googtrans=;'+past+';domain='+location.hostname;
+  if(l!=='vi')document.cookie='googtrans=/vi/'+l+';path=/';
+  location.reload();
+}
+function loadTranslate(){
+  if(LANG()==='vi')return;
+  document.body.insertAdjacentHTML('beforeend','<div id="gt_el" style="display:none"></div>');
+  window.googleTranslateElementInit=function(){new google.translate.TranslateElement({pageLanguage:'vi',includedLanguages:'id,en',autoDisplay:false},'gt_el')};
+  const s=document.createElement('script');s.src='https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';document.head.appendChild(s);
+}
