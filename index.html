@@ -24,26 +24,38 @@ moi:()=>base().orderBy('chuongMoiNhatAt','desc').limit(60).get().then(r=>r.docs.
 hoanthanh:()=>base().where('trangthai','==','Hoàn thành').orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs)};
 async function fetchTab(t){
   try{const b=await db.collection('bangxephang').doc(t).get();
-    if(b.exists&&(b.data().danhSach||[]).length){const x=b.data();return{at:x.capNhatAt,rows:x.danhSach.map(r=>({id:r.id,tentruyen:r.ten,biatruyen:r.bia,theloai:r.theLoai,au:r.tacGia}))}}}catch(e){console.warn('bangxephang',e)}
+    if(b.exists&&(b.data().danhSach||[]).length){const x=b.data();let rows=x.danhSach.map(r=>({id:r.id,tentruyen:r.ten,biatruyen:r.bia||r.biatruyen||'',theloai:r.theLoai,au:r.tacGia}));if(t==='moi')rows=await bu(rows);return{at:x.capNhatAt,rows}}}catch(e){console.warn('bangxephang',e)}
   if(t==='vinhdanh')return{rows:[]};
   const rows=(await Q[t]()).map(d=>({id:d.id,...d.data()}));
   await Promise.all([...new Set(rows.map(s=>s.tacgia_id).filter(Boolean))].filter(i=>!(i in authors)).map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();authors[i]=a.exists?a.data().butdanh:null}catch(e){authors[i]=null}}));
-  rows.forEach(s=>s.au=authors[s.tacgia_id]);return{rows}
+  rows.forEach(s=>{s.au=authors[s.tacgia_id];s._f=1});return{rows}
 }
-const hm=t=>{const d=t.toDate(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())+' '+p(d.getDate())+'/'+p(d.getMonth()+1)};
+const hm=t=>{if(!t||typeof t.toDate!=='function')return'';const d=t.toDate(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())+' '+p(d.getDate())+'/'+p(d.getMonth()+1)};
+// Tab Mới: bổ sung truyện vừa đăng mà bảng tính sẵn chưa có (bảng chỉ cập nhật theo đợt)
+async function bu(rows){
+  try{const have=new Set(rows.map(r=>r.id)),q=await base().orderBy('chuongMoiNhatAt','desc').limit(12).get(),add=q.docs.filter(d=>!have.has(d.id)&&(d.data().soChuong||0)<10).map(d=>({id:d.id,...d.data(),_f:1}));
+    await Promise.all([...new Set(add.map(s=>s.tacgia_id).filter(Boolean))].filter(i=>!(i in authors)).map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();authors[i]=a.exists?a.data().butdanh:null}catch(e){authors[i]=null}}));
+    add.forEach(s=>s.au=authors[s.tacgia_id]);return add.concat(rows)}catch(e){console.warn('bu',e);return rows}
+}
+// Đối chiếu bìa/tên mới nhất (và loại truyện đã bị ẩn/xóa) cho các truyện đang hiển thị
+async function show(){
+  const rs=cur.rows.slice(0,shown).filter(r=>!r._f);
+  await Promise.all(rs.map(async r=>{r._f=1;try{const d=await db.collection('khotruyen').doc(r.id).get();if(!d.exists||d.data().congkhai===false){r._x=1;return}const g=d.data();r.biatruyen=g.biatruyen||r.biatruyen;r.tentruyen=g.tentruyen||r.tentruyen}catch(e){r._x=1}}));
+  paint();
+}
 async function load(t){
   tab=t;sessionStorage.setItem('rp_tab',t);shown=12;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const n=g('note');n.style.display='none';
   if(!cache[t]){g('grid').innerHTML='';g('more').innerHTML='';g('upd').textContent='';n.textContent='Đang tải...';n.style.display='block';
-    try{cache[t]=await fetchTab(t)}catch(e){console.error(e);n.innerHTML='Không tải được. <button class="btn" onclick="load(tab)">Thử lại</button>';return}}
-  if(t!==tab)return;cur=cache[t];paint();
+    try{cache[t]=await fetchTab(t)}catch(e){console.error(e);n.style.display='block';n.innerHTML='Không tải được. <button class="btn" onclick="load(tab)">Thử lại</button>';return}}
+  if(t!==tab)return;cur=cache[t];await show();
 }
 function paint(){
-  const rows=cur.rows,n=g('note');
+  const rows=cur.rows.filter(r=>!r._x),n=g('note');
   g('grid').innerHTML=rows.slice(0,shown).map(s=>cardHtml(s,s.au)).join('');
   n.style.display=rows.length?'none':'block';n.textContent='Chưa có truyện nào.';
   g('more').innerHTML=rows.length>shown?'<button class="more" id="mr">Xem thêm</button>':'';
-  const m=g('mr');if(m)m.onclick=()=>{shown=Math.min(100,shown+20);paint()};
+  const m=g('mr');if(m)m.onclick=()=>{shown=Math.min(100,shown+20);show()};
   g('upd').textContent=cur.at?'Cập nhật lúc '+hm(cur.at):'';
 }
 g('tabs').onclick=e=>{if(e.target.dataset.t)load(e.target.dataset.t)};

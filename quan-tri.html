@@ -98,11 +98,18 @@ V.tr=async()=>{
   A.hd=x=>ref(()=>hideStory(x));A.rs=x=>ref(()=>restoreStory(x));A.dl=x=>ref(()=>delStory(x));
   A.yx=async x=>{const a=await ask('Yêu cầu xóa vĩnh viễn "'+x.tentruyen+'"');if(!a)return;try{await db.collection('yeucauxoa').add({truyenId:x.id,tenTruyen:x.tentruyen,lyDo:a.r,adminUid:ME.uid,adminTen:me(),trangThai:'cho_duyet',taoAt:SV.serverTimestamp()});toast('Đã gửi yêu cầu cho chủ web.')}catch(e){toast('Chưa gửi được.')}};
 };
+let AUC=null;   // danh sách hồ sơ tải một lần mỗi phiên mở trang, tìm lọc ngay trong trình duyệt (không đọc lặp Firestore)
+const authorsAll=async()=>{if(!AUC){const r=await db.collection('tacgia').limit(1000).get();AUC=r.docs.map(d=>({id:d.id,...d.data()}))}return AUC};
 V.tg=async()=>{
-  body.innerHTML='<div class="q"><input id="q" placeholder="Nhập @tên_tài_khoản (username) hoặc mã người dùng"><button class="k" id="go">Tìm</button></div><div id="ls"></div>';
-  g('go').onclick=async()=>{const v=g('q').value.trim().replace(/^@/,'');if(!v)return;try{let r=await db.collection('tacgia').where('username','==',v).limit(5).get();let d=r.docs.map(x=>({id:x.id,...x.data()}));if(!d.length){const x=await db.collection('tacgia').doc(v).get();if(x.exists)d=[{id:x.id,...x.data()}]}R=d;
-    g('ls').innerHTML=d.map((u,i)=>{const can=CW?u.id!==ME.uid:u.vaitro==='tac_gia';return `<div class="r"><b>${esc(u.butdanh||'')}</b> @${esc(u.username||'')}<span class="chip">${esc(u.vaitro||'')}</span><span class="chip ${u.trangthai_tacgia==='bi_chan'?'red':''}">${esc(u.trangthai_tacgia||'')}</span><small>Cảnh cáo: ${u.soCanhBao||0}${u.khoaDen?' • khóa đến '+when(u.khoaDen):''}</small><div class="bs"><a class="k" href="ho-so.html?u=${encodeURIComponent(u.id)}" target="_blank">Hồ sơ</a>${can?`<button class="k" data-a="w" data-i="${i}">Cảnh cáo</button><button class="k red" data-a="l" data-i="${i}">Khóa tạm</button><button class="k" data-a="u" data-i="${i}">Mở khóa</button>`:'<small>Không thao tác được với tài khoản này.</small>'}</div></div>`}).join('')||'<div class="msg">Không tìm thấy.</div>'}catch(e){g('ls').innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+')</div>'}};
-  const f=async(u,k)=>{if(await discipline(u,k))g('go').onclick()};A.w=u=>f(u,'warn');A.l=u=>f(u,'lock');A.u=u=>f(u,'unlock');
+  body.innerHTML='<div class="q"><input id="q" placeholder="Tên hiển thị, @username hoặc mã người dùng"><button class="k" id="go">Tìm</button></div><div id="ls"><div class="msg">Nhập từ khóa (khớp một phần, không phân biệt hoa thường và dấu).</div></div>';
+  const draw=(d)=>{R=d;g('ls').innerHTML=d.map((u,i)=>{const can=CW?u.id!==ME.uid:u.vaitro==='tac_gia';return `<div class="r"><b>${esc(u.butdanh||'(chưa đặt tên)')}</b> @${esc(u.username||'')}<span class="chip">${esc(u.vaitro||'')}</span><span class="chip ${u.trangthai_tacgia==='bi_chan'?'red':''}">${esc(u.trangthai_tacgia||'')}</span><small>Mã: ${esc(u.id)} • Cảnh cáo: ${u.soCanhBao||0}${u.khoaDen?' • khóa đến '+when(u.khoaDen):''}</small><div class="bs"><a class="k" href="ho-so.html?u=${encodeURIComponent(u.id)}" target="_blank">Hồ sơ</a>${can?`<button class="k" data-a="w" data-i="${i}">Cảnh cáo</button><button class="k red" data-a="l" data-i="${i}">Khóa tạm</button><button class="k" data-a="u" data-i="${i}">Mở khóa</button>`:'<small>Không thao tác được với tài khoản này.</small>'}</div></div>`}).join('')||'<div class="msg">Không tìm thấy.</div>'};
+  const find=async()=>{const raw=g('q').value.trim();if(!raw)return;const q=stripVN(raw.replace(/^@/,'')),ql=raw.toLowerCase();
+    try{g('ls').innerHTML='<div class="msg">Đang tìm...</div>';const all=await authorsAll();
+      let d=all.filter(u=>u.id.toLowerCase()===ql||stripVN(u.butdanh||'').includes(q)||stripVN(u.username||'').includes(q)).slice(0,20);
+      if(!d.length&&raw.length>=20){try{const x=await db.collection('tacgia').doc(raw).get();if(x.exists)d=[{id:x.id,...x.data()}]}catch(e){}}   // dự phòng: mã người dùng ngoài 1.000 hồ sơ đã tải
+      draw(d)}catch(e){g('ls').innerHTML='<div class="msg">Không tải được ('+esc(e.code||e.message)+')</div>'}};
+  g('go').onclick=find;g('q').onkeydown=e=>{if(e.key==='Enter')find()};
+  const f=async(u,k)=>{if(await discipline(u,k)){AUC=null;find()}};A.w=u=>f(u,'warn');A.l=u=>f(u,'lock');A.u=u=>f(u,'unlock');
 };
 V.kc=async()=>{
   const r=await db.collection('khangcao').where('trangThai','==','moi').limit(30).get();R=await Promise.all(r.docs.map(async d=>{const x={id:d.id,...d.data()};x.s=await story(x.truyenId).catch(()=>null);return x}));

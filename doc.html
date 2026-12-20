@@ -13,13 +13,9 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 .bar{position:sticky;top:0;z-index:20;background:var(--rbg);border-bottom:1px solid rgba(128,128,128,.3)}
 .l3{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;padding:8px 0 4px}.l3 b{display:block;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;cursor:pointer}.l3 b.full{white-space:normal;overflow:visible;line-height:1.35}.bar,.bar .in{min-width:0;max-width:100%}.tb{flex-wrap:wrap}body{overflow-x:hidden}
 .tb,.tb2{display:flex;gap:8px;position:relative}.tb{padding:4px 0 8px}
-.k,.tb button,.tb2 button,.act2 button,.tts-bar button{border:1px solid rgba(128,128,128,.55);background:transparent;color:inherit;border-radius:999px;min-width:40px;height:36px;padding:0 12px;font:600 14px 'Be Vietnam Pro',sans-serif;display:inline-flex;align-items:center;justify-content:center}
-.tts-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 0 8px}
-.tts-bar button:disabled{opacity:.4;cursor:not-allowed}
-.tts-rate{font-size:12px!important;min-width:48px!important;padding:0 10px!important}
-.tts-status{font-size:12px;opacity:.7;margin-left:2px}
+.k,.tb button,.tb2 button,.act2 button{border:1px solid rgba(128,128,128,.55);background:transparent;color:inherit;border-radius:999px;min-width:40px;height:36px;padding:0 12px;font:600 14px 'Be Vietnam Pro',sans-serif;display:inline-flex;align-items:center;justify-content:center}
 .ct{position:relative;font-family:'Noto Serif',serif;font-size:var(--fs);line-height:var(--lh);padding:18px 0 10px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.ct,.ct *{overflow-wrap:anywhere;word-break:break-word;white-space:normal}.in{overflow-wrap:anywhere}.ct p{margin:0 0 .85em;transition:background .2s ease}.ct p.tts-active{background:rgba(233,179,95,.22);border-radius:6px;padding:4px 8px;margin-left:-8px;margin-right:-8px}.ct::after{content:"";position:absolute;inset:0;background-image:var(--wm);pointer-events:none}
+.ct,.ct *{overflow-wrap:anywhere;word-break:break-word;white-space:normal}.in{overflow-wrap:anywhere}.ct p{margin:0 0 .85em}.ct::after{content:"";position:absolute;inset:0;background-image:var(--wm);pointer-events:none}
 .n2{display:flex;justify-content:space-between;align-items:center;margin:18px 0 12px}
 .act2{display:flex;gap:8px;justify-content:center;position:relative;margin-bottom:8px}
 .end{text-align:center;margin:20px 0;line-height:1.7;font-size:14px}.end .k{margin-top:10px}
@@ -35,7 +31,7 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script><script src="js/tts.js?v=1"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
 <script>
 const P=new URLSearchParams(location.search),ID=P.get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment,eid=encodeURIComponent(ID||'');
 window.RP_OWN_THEME_COLOR=1;
@@ -71,7 +67,6 @@ async function init(){
   }catch(e){console.error(e);msg('Không tải được.','<button class="k" onclick="init()">Thử lại</button>')}
 }
 async function openCh(cid,push,pre){
-  if(window.ReadPenTTS)ReadPenTTS.stop();
   const i=LIST.findIndex(c=>c.id===cid);
   if(i<0)return msg('Chương này hiện không khả dụng.',`<a class="k" href="truyen.html?id=${eid}">Về trang giới thiệu</a>`);
   let x=pre;if(!x){try{x=(await db.collection('khotruyen').doc(ID).collection('chuong').doc(cid).get()).data()}catch(e){return msg('Không tải được.',`<button class="k" onclick="openCh('${cid}',${!!push})">Thử lại</button>`)}}
@@ -87,8 +82,8 @@ function render(x){
   const nb=(first?'':'<button class="pv" aria-label="Chương trước">←</button>')+'<button class="tc" aria-label="Danh sách chương">≡</button>'+(last?'':'<button class="nx" aria-label="Chương sau">→</button>');
   const body=x.anBoi?'<p>Chương này đã bị ẩn.</p>':clean(x.noidung||'')||'<p>Chưa có nội dung chương.</p>';
   app.innerHTML=`<div class="in"><div class="l1">${esc(S.theloai||'')}</div><div class="l2">${esc(S.tentruyen)}</div></div>
-<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><div class="pop" id="ap"></div></div><div class="tts-bar" id="ttsBar"><button type="button" id="ttsPlay" aria-label="Đọc thành tiếng">▶ Đọc</button><button type="button" id="ttsStop" aria-label="Dừng đọc" disabled>■ Dừng</button><button type="button" class="tts-rate" id="ttsRate" aria-label="Tốc độ đọc">1x</button><span class="tts-status" id="ttsSt"></span></div></div></div>
-<div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
+<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><div class="pop" id="ap"></div></div></div></div>
+<div class="in"><div class="ct" id="ct" translate="no">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
 <div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
 ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang giới thiệu để xem truyện khác nhé.<br><a class="k" href="${home}">Về trang giới thiệu</a></div>`:''}</div>`;
   document.querySelector('.l3 b').onclick=ev=>ev.currentTarget.classList.toggle('full');
@@ -100,21 +95,7 @@ ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang 
   document.getElementById('lk').onclick=toggleLike;
   document.getElementById('sh').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname+'?id='+eid+'&c='+encodeURIComponent(curId)).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'));
   document.getElementById('dt').onclick=e=>{e.stopPropagation();document.getElementById('dm').classList.toggle('open')};
-  document.getElementById('rp').onclick=report;setWM();paintLike();bindTTS();
-}
-function bindTTS(){
-  const pb=document.getElementById('ttsPlay'),sb=document.getElementById('ttsStop'),rb=document.getElementById('ttsRate'),stEl=document.getElementById('ttsSt');
-  if(!pb||!window.ReadPenTTS)return;
-  pb.onclick=()=>{if(!ReadPenTTS.togglePlay())toast('Trình duyệt này chưa hỗ trợ đọc thành tiếng.')};
-  sb.onclick=()=>ReadPenTTS.stop();
-  rb.onclick=()=>ReadPenTTS.cycleRate();
-  ReadPenTTS.setOnStateChange(s=>{
-    if(!s.supported){pb.disabled=true;sb.disabled=true;rb.disabled=true;stEl.textContent='Không hỗ trợ';return}
-    pb.textContent=s.playing&&!s.paused?'❚❚ Tạm dừng':(s.paused?'▶ Tiếp tục':'▶ Đọc');
-    sb.disabled=!s.playing&&!s.paused;
-    rb.textContent=s.rate+'x';
-    stEl.textContent=s.playing?(s.paused?'Đã tạm dừng':`Đoạn ${s.index+1}/${s.total}`):'';
-  });
+  document.getElementById('rp').onclick=report;setWM();paintLike();
 }
 function drawAa(){
   const ln=y=>`<svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${y.map(v=>`<path d="M4 ${v}h14"/>`).join('')}</svg>`;
@@ -184,8 +165,7 @@ function report(){
 }
 document.addEventListener('rp-auth',()=>{READY=true;if(CUR>=0){userInit(curId,window._fr||false);const a=sessionStorage.getItem('rp_act');if(a==='like:'+ID){sessionStorage.removeItem('rp_act');setTimeout(()=>{if(canUser()&&!liked)toggleLike()},1200)}}});
 addEventListener('scroll',onScroll,{passive:true});
-document.addEventListener('visibilitychange',()=>{if(document.hidden){saveReading(false);if(window.ReadPenTTS)ReadPenTTS.stop()}});
-addEventListener('pagehide',()=>{saveReading(false);if(window.ReadPenTTS)ReadPenTTS.stop()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveReading(false)});addEventListener('pagehide',()=>saveReading(false));
 addEventListener('popstate',()=>{const c=new URLSearchParams(location.search).get('c');if(c)openCh(c,false)});
 document.addEventListener('click',()=>document.querySelectorAll('.pop').forEach(x=>x.classList.remove('open')));
 ['copy','cut','contextmenu','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{const n=e.target.nodeType===1?e.target:e.target.parentElement;if(n&&n.closest&&n.closest('#ct'))e.preventDefault()}));
