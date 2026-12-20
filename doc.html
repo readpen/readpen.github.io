@@ -25,8 +25,15 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 .rp label{display:block;text-align:left;margin:6px 0;font-size:14px}.rp textarea{width:100%;padding:10px;border:1px solid var(--input-line);border-radius:10px;font:inherit;margin:6px 0}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
 @media print{body{display:none!important}}
+
+.bar{transition:transform .25s ease,opacity .25s ease}.bar.hide{transform:translateY(-110%);opacity:0;pointer-events:none}
+.ct{touch-action:manipulation;-webkit-tap-highlight-color:transparent}.tts-now{background:rgba(233,179,95,.2);border-radius:6px;box-shadow:0 0 0 4px rgba(233,179,95,.2)}
+.tts{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px}.tts.on{display:flex}
+.tts button,#mini button{border:1px solid rgba(128,128,128,.55);background:transparent;color:inherit;border-radius:999px;min-width:40px;height:36px;padding:0 12px;font:600 14px 'Be Vietnam Pro',sans-serif;display:inline-flex;align-items:center;justify-content:center}
+#mini{position:fixed;top:0;left:50%;transform:translate(-50%,-130%);z-index:30;display:flex;gap:6px;padding:6px 10px;background:var(--rbg);color:var(--rfg);border:1px solid rgba(128,128,128,.4);border-top:0;border-radius:0 0 16px 16px;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .25s ease}#mini.on{transform:translate(-50%,0)}
+#lgp{right:auto;left:0;top:100%;width:190px}#lgp button{display:block;width:100%;text-align:left;padding:11px 14px;font:inherit;font-size:14px;height:auto;border-radius:0}
 </style></head>
-<body><div id="app"><div class="in"><p style="padding:60px 0;text-align:center;opacity:.6">Đang tải...</p></div></div>
+<body><div id="mini" role="toolbar" aria-label="Điều khiển nghe truyện"><button id="mp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ms" aria-label="Dừng">■</button><button id="mr" aria-label="Tốc độ đọc">1x</button></div><div id="app"><div class="in"><p style="padding:60px 0;text-align:center;opacity:.6">Đang tải...</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -67,6 +74,7 @@ async function init(){
   }catch(e){console.error(e);msg('Không tải được.','<button class="k" onclick="init()">Thử lại</button>')}
 }
 async function openCh(cid,push,pre){
+  if(typeof T!=='undefined'&&T.s!=='idle'&&!T.nav)ttsStop();
   const i=LIST.findIndex(c=>c.id===cid);
   if(i<0)return msg('Chương này hiện không khả dụng.',`<a class="k" href="truyen.html?id=${eid}">Về trang giới thiệu</a>`);
   let x=pre;if(!x){try{x=(await db.collection('khotruyen').doc(ID).collection('chuong').doc(cid).get()).data()}catch(e){return msg('Không tải được.',`<button class="k" onclick="openCh('${cid}',${!!push})">Thử lại</button>`)}}
@@ -82,15 +90,20 @@ function render(x){
   const nb=(first?'':'<button class="pv" aria-label="Chương trước">←</button>')+'<button class="tc" aria-label="Danh sách chương">≡</button>'+(last?'':'<button class="nx" aria-label="Chương sau">→</button>');
   const body=x.anBoi?'<p>Chương này đã bị ẩn.</p>':clean(x.noidung||'')||'<p>Chưa có nội dung chương.</p>';
   app.innerHTML=`<div class="in"><div class="l1">${esc(S.theloai||'')}</div><div class="l2">${esc(S.tentruyen)}</div></div>
-<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><div class="pop" id="ap"></div></div></div></div>
-<div class="in"><div class="ct" id="ct" translate="no">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
+<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">🌐</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><div class="pop" id="ap"></div><div class="pop" id="lgp"><button data-l="vi">Tiếng Việt (gốc)</button><button data-l="id">Bahasa Indonesia</button><button data-l="en">English</button></div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
+<div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
 <div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
 ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang giới thiệu để xem truyện khác nhé.<br><a class="k" href="${home}">Về trang giới thiệu</a></div>`:''}</div>`;
   document.querySelector('.l3 b').onclick=ev=>ev.currentTarget.classList.toggle('full');
   document.querySelectorAll('.pv').forEach(b=>b.onclick=()=>openCh(LIST[i-1].id,true));
   document.querySelectorAll('.nx').forEach(b=>b.onclick=()=>openCh(LIST[i+1].id,true));
   document.querySelectorAll('.tc').forEach(b=>b.onclick=toc);
-  document.querySelector('.aa').onclick=e=>{e.stopPropagation();const p=document.getElementById('ap');p.classList.toggle('open');drawAa()};
+  document.querySelector('.aa').onclick=e=>{e.stopPropagation();const p=document.getElementById('ap');document.getElementById('lgp').classList.remove('open');p.classList.toggle('open');drawAa()};
+  document.querySelector('.lg').onclick=e=>{e.stopPropagation();document.getElementById('ap').classList.remove('open');document.getElementById('lgp').classList.toggle('open')};
+  document.getElementById('lgp').onclick=e=>e.stopPropagation();
+  document.querySelectorAll('#lgp [data-l]').forEach(b=>b.onclick=()=>{saveReading(true);setTimeout(()=>setLang(b.dataset.l),350)});
+  document.querySelector('.ls').onclick=ttsPanel;document.getElementById('tp').onclick=ttsToggle;document.getElementById('ts').onclick=ttsStop;document.getElementById('tr').onclick=ttsRate;
+  bindBar();ttsUI();
   document.getElementById('ap').onclick=e=>e.stopPropagation();
   document.getElementById('lk').onclick=toggleLike;
   document.getElementById('sh').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname+'?id='+eid+'&c='+encodeURIComponent(curId)).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'));
@@ -118,8 +131,8 @@ function setWM(){const ct=document.getElementById('ct');if(!ct)return;const who=
   ct.style.setProperty('--wm',`url("data:image/svg+xml,${encodeURIComponent(svg)}")`)}
 const reach=()=>{const r=document.getElementById('ct').getBoundingClientRect();return Math.max(0,Math.min(100,(innerHeight-r.top)/(r.height||1)*100))};
 const pos=()=>{const r=document.getElementById('ct').getBoundingClientRect();return Math.max(0,Math.min(100,-r.top/(r.height||1)*100))};
-const barH=()=>(document.querySelector('.bar')||{offsetHeight:0}).offsetHeight;
-function onScroll(){if(raf||CUR<0)return;raf=requestAnimationFrame(()=>{raf=0;const p=reach();
+const barH=()=>{const b=document.querySelector('.bar');return(b&&!b.classList.contains('hide'))?b.offsetHeight:(document.getElementById('mini').classList.contains('on')?36:0)};
+function onScroll(){if(raf||CUR<0)return;raf=requestAnimationFrame(()=>{raf=0;autoHide();const p=reach();
   if(p>=50&&!st.cnt){st.cnt=true;countRead()}
   if(p>=95&&!st.end){st.end=true;if(CUR===LIST.length-1)st.done=true;reachEnd()}
   clearTimeout(timer);timer=setTimeout(()=>saveReading(false),15000)})}
@@ -170,5 +183,59 @@ addEventListener('popstate',()=>{const c=new URLSearchParams(location.search).ge
 document.addEventListener('click',()=>document.querySelectorAll('.pop').forEach(x=>x.classList.remove('open')));
 ['copy','cut','contextmenu','dragstart','selectstart'].forEach(t=>document.addEventListener(t,e=>{const n=e.target.nodeType===1?e.target:e.target.parentElement;if(n&&n.closest&&n.closest('#ct'))e.preventDefault()}));
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&['a','c','x','s','p','u'].includes(e.key.toLowerCase())&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName))e.preventDefault()});
+
+// ===== Thanh điều khiển: chạm vào văn bản để ẩn/hiện, tự ẩn khi cuộn xuống =====
+let lastY=0,lastTog=0;
+const barEl=()=>document.querySelector('.bar');
+const barHidden=()=>{const b=barEl();return !b||b.classList.contains('hide')};
+function setBar(show){const b=barEl();if(!b)return;b.classList.toggle('hide',!show);lastTog=Date.now();if(!show)document.querySelectorAll('.bar .pop.open').forEach(x=>x.classList.remove('open'));miniUI()}
+function bindBar(){const ct=document.getElementById('ct');lastY=scrollY;setBar(true);
+  ct.onclick=e=>{if(e.target.closest('a,button'))return;if(getSelection&&String(getSelection()))return;setBar(barHidden())}}
+function autoHide(){const y=scrollY,dy=y-lastY;lastY=y;if(!barEl())return;
+  if(y<=60){if(barHidden()&&Date.now()-lastTog>400)setBar(true);return}
+  if(dy>12&&!barHidden()&&Date.now()-lastTog>500&&!document.querySelector('.bar .pop.open'))setBar(false)}
+// ===== Nghe truyện: giọng đọc có sẵn của điện thoại (Web Speech API); máy tính chỉ báo chưa hỗ trợ =====
+const PHONE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(matchMedia('(pointer:coarse)').matches&&innerWidth<=900);
+const RATES=[0.75,1,1.25,1.5,2],T={s:'idle',i:0,rate:+localStorage.getItem('rp_ttsrate')||1,utt:null,wl:null,nav:0,warned:0};
+const ttsLang=()=>({vi:'vi-VN',id:'id-ID',en:'en-US'}[LANG()]||'vi-VN');
+function ttsVoice(){try{const L=ttsLang().slice(0,2);return speechSynthesis.getVoices().find(v=>String(v.lang).toLowerCase().replace('_','-').indexOf(L)===0)||null}catch(e){return null}}
+function topPara(){const ps=[...document.getElementById('ct').children],bh=barH(),i=ps.findIndex(p=>p.getBoundingClientRect().bottom>bh+4);return i<0?0:i}
+function ttsChunks(t){const a=t.match(/[^.!?…]+[.!?…]*\s*/g)||[t],out=[];let cur='';a.forEach(x=>{if((cur+x).length>380&&cur){out.push(cur);cur=x}else cur+=x});if(cur)out.push(cur);return out}
+function ttsMark(p){document.querySelectorAll('.tts-now').forEach(x=>x.classList.remove('tts-now'));if(p){p.classList.add('tts-now');p.scrollIntoView({block:'center',behavior:'smooth'})}}
+function ttsSpeak(i,k){
+  k=k||0;if(T.s!=='play')return;const ps=[...document.getElementById('ct').children];
+  if(i>=ps.length){ttsNext();return}
+  const text=ps[i].textContent.trim();if(!text){ttsSpeak(i+1);return}
+  const ch=ttsChunks(text);if(k>=ch.length){ttsSpeak(i+1);return}
+  T.i=i;if(k===0)ttsMark(ps[i]);
+  const u=new SpeechSynthesisUtterance(ch[k]);u.lang=ttsLang();u.rate=T.rate;const v=ttsVoice();if(v)u.voice=v;
+  u.onend=()=>{if(T.s==='play'&&T.utt===u)ttsSpeak(i,k+1)};
+  u.onerror=e=>{if(T.utt!==u||e.error==='canceled'||e.error==='interrupted')return;ttsStop();toast('Không đọc được (lỗi '+e.error+').')};
+  T.utt=u;speechSynthesis.speak(u);
+}
+function ttsPlay(i){
+  if(!PHONE){toast('Chức năng nghe truyện chỉ có trên điện thoại.');return}
+  if(!('speechSynthesis' in window)){toast('Trình duyệt này chưa hỗ trợ đọc thành tiếng.');return}
+  T.s='play';speechSynthesis.cancel();
+  const vs=speechSynthesis.getVoices();if(vs.length&&!ttsVoice()&&!T.warned){T.warned=1;toast('Máy chưa có giọng đọc cho ngôn ngữ này. Hãy cài giọng đọc trong phần cài đặt của điện thoại.')}
+  ttsWake(true);ttsUI();ttsSpeak(i);
+}
+function ttsPanel(){if(T.s==='idle')ttsPlay(topPara());else ttsStop()}
+function ttsToggle(){if(T.s==='play'){T.s='pause';speechSynthesis.cancel();ttsWake(false)}else if(T.s==='pause'){T.s='play';ttsWake(true);ttsSpeak(T.i)}else ttsPlay(topPara());ttsUI()}
+function ttsStop(){T.s='idle';try{speechSynthesis.cancel()}catch(e){}T.utt=null;ttsMark(null);ttsWake(false);ttsUI()}
+function ttsRate(){T.rate=RATES[(RATES.indexOf(T.rate)+1)%RATES.length];try{localStorage.setItem('rp_ttsrate',T.rate)}catch(e){}ttsUI();if(T.s==='play'){speechSynthesis.cancel();ttsSpeak(T.i)}}
+async function ttsNext(){if(CUR<LIST.length-1){T.nav=1;try{await openCh(LIST[CUR+1].id,true)}finally{T.nav=0}if(T.s==='play')ttsSpeak(0)}else{ttsStop();toast('Đã nghe hết truyện.')}}
+async function ttsWake(on){try{if(on&&navigator.wakeLock){if(!T.wl){T.wl=await navigator.wakeLock.request('screen');T.wl.addEventListener('release',()=>{T.wl=null})}}else if(T.wl){await T.wl.release();T.wl=null}}catch(e){}}
+function miniUI(){const m=document.getElementById('mini');if(m)m.classList.toggle('on',T.s!=='idle'&&barHidden())}
+function ttsUI(){const a=T.s!=='idle',ic=T.s==='play'?'⏸':'▶';
+  ['tp','mp'].forEach(id=>{const b=document.getElementById(id);if(b)b.textContent=ic});
+  ['tr','mr'].forEach(id=>{const b=document.getElementById(id);if(b)b.textContent=T.rate+'x'});
+  const t=document.getElementById('tts');if(t)t.classList.toggle('on',a);
+  const ls=document.querySelector('.ls');if(ls)ls.setAttribute('aria-pressed',a);miniUI()}
+document.getElementById('mp').onclick=ttsToggle;document.getElementById('ms').onclick=ttsStop;document.getElementById('mr').onclick=ttsRate;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&T.s==='play')ttsWake(true)});
+addEventListener('pagehide',()=>{try{speechSynthesis.cancel()}catch(e){}});
+loadTranslate();
+
 init();
 </script></body></html>
