@@ -26,6 +26,7 @@ async function lam(s, reads) {
   const S = Object.assign({ tc: {}, ng: {}, ngtk: {}, tkAll: [], meta: [], metaN: -1, cur: 0 }, sd.exists ? sd.data() : {});
   const all = new Set(S.tkAll || []);
   let maxT = S.cur || 0;
+  if (!S.nd) { S.nd = {}; for (const d in S.ng) S.nd[d] = Object.values(S.ng[d]).reduce((a, x) => a + x[0], 0); }  // tổng lượt đọc mỗi ngày, giữ lâu dài
   for (const r of reads) {
     if (!r.t || r.t <= (S.cur || 0)) continue;            // đã áp dụng ở lần trước
     const d = ymd(r.t), h = H(r.u);
@@ -33,6 +34,7 @@ async function lam(s, reads) {
     const g = S.ng[d] = S.ng[d] || {}, b = g[r.c] = g[r.c] || [0, 0]; b[0]++; if (r.e) b[1]++;
     const k = S.ngtk[d] = S.ngtk[d] || []; if (!k.includes(h)) k.push(h);
     if (all.size < 20000) all.add(h);
+    S.nd[d] = (S.nd[d] || 0) + 1;
     if (r.t > maxT) maxT = r.t;
   }
   S.cur = maxT;
@@ -40,6 +42,7 @@ async function lam(s, reads) {
   for (const k of Object.keys(S.ng)) if (!keep.has(k)) delete S.ng[k];
   for (const k of Object.keys(S.ngtk)) if (!keep.has(k)) delete S.ngtk[k];
   S.tkAll = [...all];
+  const nmin = Number(ymd(NOW - 800 * DAY)); for (const k of Object.keys(S.nd)) if (Number(k) < nmin) delete S.nd[k];
   if (S.ngayMeta !== TODAY || S.metaN !== (s.soChuong || 0)) {
     const c = await db.collection('khotruyen').doc(s.id).collection('chuong').select('tenchuong', 'thutu', 'trangthaichuong', 'ngayxuatban', 'lichxuatban').get();
     S.meta = c.docs.map(d => ({ id: d.id, ...d.data() })).filter(x => !x.trangthaichuong || x.trangthaichuong === 'da_xuat_ban')
@@ -56,7 +59,7 @@ async function lam(s, reads) {
   const dang = await demDang(s.id);
   const bd = Math.min(NOW, ...S.meta.map(m => m.ngay).filter(Boolean));
   await tk.doc('trangthai').set(S);
-  await tk.doc('hientai').set({ capNhatAt: FV.serverTimestamp(), chuong: S.meta.map(m => ({ id: m.id, thutu: m.thutu, ten: m.ten })), khoang: { 7: k7, 30: k30, all: kAll }, dangDo: dang, soNgay: Math.max(1, Math.ceil((NOW - bd) / DAY)) });
+  await tk.doc('hientai').set({ capNhatAt: FV.serverTimestamp(), chuong: S.meta.map(m => ({ id: m.id, thutu: m.thutu, ten: m.ten })), khoang: { 7: k7, 30: k30, all: kAll }, ngay: S.nd, dangDo: dang, soNgay: Math.max(1, Math.ceil((NOW - bd) / DAY)) });
 }
 
 (async () => {
