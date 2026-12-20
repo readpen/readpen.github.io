@@ -39,13 +39,19 @@ async function write(name, stories, extra = {}) {
 }
 
 (async () => {
-  await vinhDanh();
-  await write('doc', list(await pub().orderBy('luotDoc', 'desc').limit(MAX).get()));
-  await write('moi', list(await pub().orderBy('chuongMoiNhatAt', 'desc').limit(300).get()).filter(s => (s.soChuong || 0) < 10).slice(0, MAX));
-  await write('hoanthanh', list(await pub().where('trangthai', '==', 'Hoàn thành').orderBy('luotDoc', 'desc').limit(MAX).get()));
-  // Vinh danh tháng hiện tại
-  const vd = await db.collection('vinhdanhthang').orderBy(`thangs.${THANG}.pen`, 'desc').limit(MAX).get();
-  const pen = {}; vd.docs.forEach(d => { pen[d.id] = ((d.data().thangs || {})[THANG] || {}).pen || 0; });
-  const ss = (await getAll(vd.docs.map(d => db.collection('khotruyen').doc(d.id)))).filter(d => d.exists && d.data().congkhai === true).map(d => ({ id: d.id, ...d.data(), pen: pen[d.id] }));
-  await write('vinhdanh', ss, { thang: THANG });
-})().then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1); });
+  let fail = 0;
+  const run = async (ten, f) => { try { await f(); } catch (e) { fail++; console.error('[xep-hang] lỗi ở "' + ten + '" | code=' + (e.code || '') + ' | ' + String(e.message || '').slice(0, 400)); } };
+  // Mỗi bảng chạy độc lập: một bảng lỗi không làm mất các bảng khác. Dữ liệu (bìa, tên) luôn lấy mới nhất từ khotruyen tại thời điểm dựng.
+  await run('cộng dồn vinh danh', vinhDanh);
+  await run('doc', async () => write('doc', list(await pub().orderBy('luotDoc', 'desc').limit(MAX).get())));
+  await run('moi', async () => write('moi', list(await pub().orderBy('chuongMoiNhatAt', 'desc').limit(300).get()).filter(s => (s.soChuong || 0) < 10).slice(0, MAX)));
+  await run('hoanthanh', async () => write('hoanthanh', list(await pub().where('trangthai', '==', 'Hoàn thành').orderBy('luotDoc', 'desc').limit(MAX).get())));
+  await run('vinhdanh', async () => {
+    const vd = await db.collection('vinhdanhthang').orderBy(`thangs.${THANG}.pen`, 'desc').limit(MAX).get();
+    const pen = {}; vd.docs.forEach(d => { pen[d.id] = ((d.data().thangs || {})[THANG] || {}).pen || 0; });
+    const ss = (await getAll(vd.docs.map(d => db.collection('khotruyen').doc(d.id)))).filter(d => d.exists && d.data().congkhai === true).map(d => ({ id: d.id, ...d.data(), pen: pen[d.id] }));
+    await write('vinhdanh', ss, { thang: THANG });
+  });
+  console.log(JSON.stringify({ bangLoi: fail }));
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
