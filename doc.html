@@ -133,17 +133,24 @@ const reach=()=>{const r=document.getElementById('ct').getBoundingClientRect();r
 const pos=()=>{const r=document.getElementById('ct').getBoundingClientRect();return Math.max(0,Math.min(100,-r.top/(r.height||1)*100))};
 const barH=()=>{const b=document.querySelector('.bar');return(b&&!b.classList.contains('hide'))?b.offsetHeight:(document.getElementById('mini').classList.contains('on')?36:0)};
 function onScroll(){if(raf||CUR<0)return;raf=requestAnimationFrame(()=>{raf=0;autoHide();const p=reach();
-  if(p>=50&&!st.cnt){st.cnt=true;countRead()}
+  if(p>=50)st.p50=true;tryCount();
   if(p>=95&&!st.end){st.end=true;if(CUR===LIST.length-1)st.done=true;reachEnd()}
   clearTimeout(timer);timer=setTimeout(()=>saveReading(false),15000)})}
+// Lượt đọc hợp lệ: đã đăng nhập + cuộn >= 50% + ở lại >= 30 giây (chỉ tính lúc tab hiển thị). Mỗi tài khoản chỉ 1 lần / chương.
+function tryCount(){if(st.p50&&(st.sec||0)>=30&&!st.cnt){st.cnt=true;countRead()}}
+// Tính theo mốc thời gian thật (trình duyệt có thể làm chậm bộ đếm khi tắt màn hình). Đang nghe truyện thì vẫn tính dù ẩn tab.
+setInterval(()=>{const n=Date.now(),dt=(n-(st.lt||n))/1000;st.lt=n;
+  if(CUR<0)return;const listening=typeof T!=='undefined'&&T.s==='play';
+  if(!document.hidden||listening){st.sec=(st.sec||0)+Math.min(dt,listening?65:2);tryCount()}},1000);
+function flushEnd(id){if(id===curId&&LD&&LD.e&&!LD.t){LD.t=true;return db.doc(`khotruyen/${ID}/chuong/${id}/luotdoc/${ME.uid}`).update({toiCuoi:true})}}
 function countRead(){
   if(!canUser())return;const id=curId,lr=db.doc(`khotruyen/${ID}/chuong/${id}/luotdoc/${ME.uid}`);
   ldP=lr.get().then(async s=>{if(id!==curId)return;if(s.exists){LD={e:true,t:!!s.data().toiCuoi};return}
-    const b=db.batch();b.set(lr,{daDocAt:SV.serverTimestamp(),toiCuoi:false});b.update(db.doc('khotruyen/'+ID),{luotDoc:inc(1),luotChuongCuoi:id});await b.commit();LD={e:true,t:false}}).catch(e=>console.warn('luotdoc',e));
+    const b=db.batch();b.set(lr,{daDocAt:SV.serverTimestamp(),toiCuoi:false});b.update(db.doc('khotruyen/'+ID),{luotDoc:inc(1),luotChuongCuoi:id});await b.commit();LD={e:true,t:false}}).then(()=>{if(st.end)return flushEnd(id)}).catch(e=>console.warn('luotdoc',e));
 }
 function reachEnd(){
   if(!canUser())return;const id=curId;
-  (ldP||Promise.resolve()).then(()=>{if(id===curId&&LD&&LD.e&&!LD.t){LD.t=true;return db.doc(`khotruyen/${ID}/chuong/${id}/luotdoc/${ME.uid}`).update({toiCuoi:true})}}).catch(e=>console.warn(e));
+  (ldP||Promise.resolve()).then(()=>flushEnd(id)).catch(e=>console.warn(e));
   if(st.done)saveReading(true);
 }
 function saveReading(force){
@@ -204,10 +211,11 @@ function ttsChunks(t){const a=t.match(/[^.!?…]+[.!?…]*\s*/g)||[t],out=[];let
 function ttsMark(p){document.querySelectorAll('.tts-now').forEach(x=>x.classList.remove('tts-now'));if(p){p.classList.add('tts-now');p.scrollIntoView({block:'center',behavior:'smooth'})}}
 function ttsSpeak(i,k){
   k=k||0;if(T.s!=='play')return;const ps=[...document.getElementById('ct').children];
-  if(i>=ps.length){ttsNext();return}
+  if(i>=ps.length){st.p50=true;tryCount();if(!st.end){st.end=true;if(CUR===LIST.length-1)st.done=true;reachEnd()}ttsNext();return}
   const text=ps[i].textContent.trim();if(!text){ttsSpeak(i+1);return}
   const ch=ttsChunks(text);if(k>=ch.length){ttsSpeak(i+1);return}
-  T.i=i;if(k===0)ttsMark(ps[i]);
+  T.i=i;if(ps.length&&(i+1)/ps.length>=0.5){st.p50=true;tryCount()}
+  if(k===0)ttsMark(ps[i]);
   const u=new SpeechSynthesisUtterance(ch[k]);u.lang=ttsLang();u.rate=T.rate;const v=ttsVoice();if(v)u.voice=v;
   u.onend=()=>{if(T.s==='play'&&T.utt===u)ttsSpeak(i,k+1)};
   u.onerror=e=>{if(T.utt!==u||e.error==='canceled'||e.error==='interrupted')return;ttsStop();toast('Không đọc được (lỗi '+e.error+').')};
