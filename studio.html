@@ -37,6 +37,7 @@
 <label>Tên truyện <span class="req">*</span></label><input id="fTen" maxlength="150">
 <label>Thể loại <span class="req">*</span></label><select id="fTl"></select>
 <label>Trạng thái <span class="req">*</span></label><select id="fTt"></select>
+<label>Ngôn ngữ tác phẩm</label><select id="fNn"></select>
 <label>Giới thiệu tác phẩm (tối đa 350 ký tự) <span class="req">*</span></label><textarea id="fGt" rows="4" maxlength="350"></textarea><div class="cnt" id="fCnt">0 / 350 ký tự</div>
 <label>Ảnh bìa <span class="req">*</span> (bắt buộc có tên truyện trên bìa)</label><div id="fCv"></div><button class="k2" id="fAdd">+ Thêm bìa</button><div class="dim" style="font-size:12px;margin:6px 0 14px">JPG, PNG hoặc WebP, tối đa 5 MB. Nên dùng ảnh dọc tỉ lệ 2:3 (ví dụ 600 × 900), ảnh khác tỉ lệ sẽ được cắt giữa.</div>
 <button class="btn gold" id="fSave">Lưu tác phẩm</button></div>
@@ -53,7 +54,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
 <script>
 mountLayout({lite:true});
 const g=id=>document.getElementById(id),inc=firebase.firestore.FieldValue.increment,CLOUD='lbcmqtf4',PRESET='nhandu_bia';
@@ -121,12 +122,13 @@ function openForm(isNew){
   if(isNew){if(!CAN)return;SID=null;CH=[];E=null}formNew=isNew;pane='form';const s=isNew?{}:SEL();
   g('fTen').value=s.tentruyen||'';g('fTl').innerHTML='<option value="">— Chọn thể loại —</option>'+TL.map(x=>`<option>${esc(x)}</option>`).join('');g('fTl').value=s.theloai||'';
   g('fTt').innerHTML='<option value="">— Chọn trạng thái —</option>'+TT.map(x=>`<option>${esc(x)}</option>`).join('');g('fTt').value=s.trangthai||'';
+  g('fNn').innerHTML=['vi','en','id','es','fr','de','pt','ru','ja','ko','zh-CN','th','hi','ar','tr','it','ms','fil'].map(c=>`<option value="${c}">${esc(langName(c))}</option>`).join('');g('fNn').value=s.ngonngu||'vi';
   g('fGt').value=s.gioithieu||'';g('fCnt').textContent=g('fGt').value.length+' / 350 ký tự';COV=s.biatruyen||'';if(COVPREV)URL.revokeObjectURL(COVPREV);COVPREV='';COVBLOB=null;COVUP=null;showCov();dirty=false;renderAll();if(mobile())scrollTo(0,0);
 }
 const showCov=()=>{const u=COVPREV||COV;g('fCv').innerHTML=(u.startsWith('http')||u.startsWith('blob:'))?`<img class="cvp" src="${esc(u)}" alt="Bìa truyện">${COVPREV?'<div class="dim" style="font-size:12px">Ảnh mới, chưa tải lên. Sẽ tải khi bấm Lưu tác phẩm.</div>':''}`:'<div class="dim">Chưa có bìa (bắt buộc)</div>'};
 async function saveStory(){
   if(busy)return alert('Bìa đang tải lên, chờ một chút rồi lưu nhé.');
-  const v={tentruyen:g('fTen').value.trim(),theloai:g('fTl').value,trangthai:g('fTt').value,gioithieu:g('fGt').value.trim(),biatruyen:COV},m=[];
+  const v={tentruyen:g('fTen').value.trim(),theloai:g('fTl').value,trangthai:g('fTt').value,gioithieu:g('fGt').value.trim(),biatruyen:COV,ngonngu:g('fNn').value||'vi'},m=[];
   if(!v.tentruyen)m.push('Tên truyện');if(!v.theloai)m.push('Thể loại');if(!v.trangthai)m.push('Trạng thái');if(!v.gioithieu)m.push('Giới thiệu tác phẩm');if(!COV.startsWith('http')&&!COVBLOB)m.push('Ảnh bìa');
   if(m.length)return alert('Còn thiếu:\n• '+m.join('\n• '));v.tukhoa=tukhoaLuu(v.tentruyen);
   const oldUrl=(!formNew&&SEL())?(SEL().biatruyen||''):'';
@@ -223,7 +225,7 @@ document.addEventListener('click',e=>{
 g('addS').onclick=()=>openForm(true);g('addC').onclick=()=>{if(!SID)return alert('Chọn 1 truyện trước đã.');openChap(null,true)};
 g('bk').onclick=()=>{if(!okLeave())return;pane='none';E=null;renderAll()};g('fX').onclick=()=>{if(!okLeave())return;pane='none';renderAll()};
 g('fSave').onclick=saveStory;g('fAdd').onclick=()=>{if(busy)return;const i=document.createElement('input');i.type='file';i.accept='image/jpeg,image/png,image/webp';i.onchange=()=>pickCover(i.files[0]);i.click()};
-['fTen','fTl','fTt'].forEach(i=>g(i).oninput=()=>dirty=true);g('fGt').oninput=()=>{dirty=true;g('fCnt').textContent=g('fGt').value.length+' / 350 ký tự'};
+['fTen','fTl','fTt','fNn'].forEach(i=>g(i).oninput=()=>dirty=true);g('fGt').oninput=()=>{dirty=true;g('fCnt').textContent=g('fGt').value.length+' / 350 ký tự'};
 g('cTen').oninput=()=>dirty=true;g('cEd').oninput=()=>{dirty=true;cnt()};
 g('cEd').addEventListener('paste',e=>{e.preventDefault();document.execCommand('insertText',false,(e.clipboardData||window.clipboardData).getData('text/plain'))});
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch(e){}

@@ -31,14 +31,14 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 .tts{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px}.tts.on{display:flex}
 .tts button,#mini button{border:1px solid rgba(128,128,128,.55);background:transparent;color:inherit;border-radius:999px;min-width:40px;height:36px;padding:0 12px;font:600 14px 'Be Vietnam Pro',sans-serif;display:inline-flex;align-items:center;justify-content:center}
 #mini{position:fixed;top:0;left:50%;transform:translate(-50%,-130%);z-index:30;display:flex;gap:6px;padding:6px 10px;background:var(--rbg);color:var(--rfg);border:1px solid rgba(128,128,128,.4);border-top:0;border-radius:0 0 16px 16px;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .25s ease}#mini.on{transform:translate(-50%,0)}
-#lgp{right:auto;left:0;top:100%;width:190px}#lgp button{display:block;width:100%;text-align:left;padding:11px 14px;font:inherit;font-size:14px;height:auto;border-radius:0}
+#lgp{right:auto;left:0;top:100%;width:190px}#lgp button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 14px;font:inherit;font-size:14px;height:auto;border-radius:0}
 </style></head>
 <body><div id="mini" role="toolbar" aria-label="Điều khiển nghe truyện"><button id="mp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ms" aria-label="Dừng">■</button><button id="mr" aria-label="Tốc độ đọc">1x</button></div><div id="app"><div class="in"><p style="padding:60px 0;text-align:center;opacity:.6">Đang tải...</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
 <script>
 const P=new URLSearchParams(location.search),ID=P.get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment,eid=encodeURIComponent(ID||'');
 window.RP_OWN_THEME_COLOR=1;
@@ -69,7 +69,7 @@ async function init(){
   if(!ID)return msg('Không tìm thấy truyện này.');
   try{
     const d=await db.collection('khotruyen').doc(ID).get();if(!d.exists||d.data().congkhai!==true)return msg('Không tìm thấy truyện này.');
-    S={id:d.id,...d.data()};const full=await loadList(),cid=P.get('c')||(LIST[0]&&LIST[0].id);
+    S={id:d.id,...d.data()};window.RP_SRC=S.ngonngu||'vi';loadTranslate();const full=await loadList(),cid=P.get('c')||(LIST[0]&&LIST[0].id);
     await openCh(cid,false,full&&full[cid]);
   }catch(e){console.error(e);msg('Không tải được.','<button class="k" onclick="init()">Thử lại</button>')}
 }
@@ -90,7 +90,7 @@ function render(x){
   const nb=(first?'':'<button class="pv" aria-label="Chương trước">←</button>')+'<button class="tc" aria-label="Danh sách chương">≡</button>'+(last?'':'<button class="nx" aria-label="Chương sau">→</button>');
   const body=x.anBoi?'<p>Chương này đã bị ẩn.</p>':clean(x.noidung||'')||'<p>Chưa có nội dung chương.</p>';
   app.innerHTML=`<div class="in"><div class="l1">${esc(S.theloai||'')}</div><div class="l2">${esc(S.tentruyen)}</div></div>
-<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">🌐</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><div class="pop" id="ap"></div><div class="pop" id="lgp"><button data-l="vi">Tiếng Việt (gốc)</button><button data-l="id">Bahasa Indonesia</button><button data-l="en">English</button></div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
+<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">${GLOBE}</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><div class="pop" id="ap"></div><div class="pop lgm" id="lgp" translate="no">${langMenuHtml()}</div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
 <div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
 <div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
 ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang giới thiệu để xem truyện khác nhé.<br><a class="k" href="${home}">Về trang giới thiệu</a></div>`:''}</div>`;
@@ -204,7 +204,7 @@ function autoHide(){const y=scrollY,dy=y-lastY;lastY=y;if(!barEl())return;
 // ===== Nghe truyện: giọng đọc có sẵn của điện thoại (Web Speech API); máy tính chỉ báo chưa hỗ trợ =====
 const PHONE=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(matchMedia('(pointer:coarse)').matches&&innerWidth<=900);
 const RATES=[0.75,1,1.25,1.5,2],T={s:'idle',i:0,rate:+localStorage.getItem('rp_ttsrate')||1,utt:null,wl:null,nav:0,warned:0};
-const ttsLang=()=>({vi:'vi-VN',id:'id-ID',en:'en-US'}[LANG()]||'vi-VN');
+const ttsLang=()=>LANGTAG();
 function ttsVoice(){try{const L=ttsLang().slice(0,2);return speechSynthesis.getVoices().find(v=>String(v.lang).toLowerCase().replace('_','-').indexOf(L)===0)||null}catch(e){return null}}
 function topPara(){const ps=[...document.getElementById('ct').children],bh=barH(),i=ps.findIndex(p=>p.getBoundingClientRect().bottom>bh+4);return i<0?0:i}
 function ttsChunks(t){const a=t.match(/[^.!?…]+[.!?…]*\s*/g)||[t],out=[];let cur='';a.forEach(x=>{if((cur+x).length>380&&cur){out.push(cur);cur=x}else cur+=x});if(cur)out.push(cur);return out}
@@ -243,7 +243,5 @@ function ttsUI(){const a=T.s!=='idle',ic=T.s==='play'?'⏸':'▶';
 document.getElementById('mp').onclick=ttsToggle;document.getElementById('ms').onclick=ttsStop;document.getElementById('mr').onclick=ttsRate;
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&T.s==='play')ttsWake(true)});
 addEventListener('pagehide',()=>{try{speechSynthesis.cancel()}catch(e){}});
-loadTranslate();
-
 init();
 </script></body></html>
