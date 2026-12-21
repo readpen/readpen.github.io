@@ -1,0 +1,30 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "binhluan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "chuongId", "order": "ASCENDING" },
+        { "fieldPath": "chaId", "order": "ASCENDING" },
+        { "fieldPath": "taoAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "binhluan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "chaId", "order": "ASCENDING" },
+        { "fieldPath": "taoAt", "order": "DESCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "binhluan",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "chaId", "order": "ASCENDING" },
+        { "fieldPath": "taoAt", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
