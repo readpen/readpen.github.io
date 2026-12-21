@@ -5,54 +5,46 @@
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=8">
 <style>
-.ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ic.s{width:16px;height:16px}
-.pt{position:sticky;top:var(--hdh,56px);z-index:15;background:var(--page,var(--surface));border-bottom:1px solid var(--line);margin:0 -16px;padding:10px 16px}
-.pt-1{display:flex;align-items:center;gap:8px;font:700 17px 'Be Vietnam Pro',sans-serif;color:var(--ink)}
-.pt-2{display:flex;gap:8px;margin-top:8px}
-.sel{position:relative;display:flex;align-items:center;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px}
-.sel.story{flex:1 1 auto}.sel.range{flex:0 0 auto}
-.sel>.ic{margin-left:10px;pointer-events:none}
-.sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:600 14px 'Be Vietnam Pro',sans-serif;height:42px;padding:0 34px 0 8px;min-width:0;width:100%;text-overflow:ellipsis}
-.sel .car{position:absolute;right:10px;pointer-events:none}
-.blk{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
-.blk h2{display:flex;align-items:center;gap:8px;margin:0 0 2px;font:700 17px 'Be Vietnam Pro',sans-serif;color:var(--ink)}
-.blk .ds{margin:0 0 12px;font-size:13px;opacity:.7}
-.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
-.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
-.stat .ic{color:#E9B35F;width:22px;height:22px}
-.stat b{font:700 26px/1.1 'Be Vietnam Pro',sans-serif;color:var(--ink)}
-.stat span{font-size:13px;opacity:.75}
-@media(max-width:768px){.stats{grid-template-columns:repeat(2,1fr)}.stat{padding:18px 14px}}
-.sorts{display:flex;gap:8px;margin:0 0 12px}
-.ib{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;height:38px;padding:0 14px;display:inline-flex;align-items:center;gap:6px;font:600 13px 'Be Vietnam Pro',sans-serif;cursor:pointer}
-.ib.on{background:var(--navy,#0A3560);border-color:var(--navy,#0A3560);color:#fff}
-.tw{overflow-x:auto}
-table.t{width:100%;border-collapse:collapse;font-size:14px}
-table.t th{font:700 11px 'Be Vietnam Pro',sans-serif;letter-spacing:.5px;text-align:right;padding:8px 6px;opacity:.65;white-space:nowrap}
-table.t td{padding:11px 6px;text-align:right;border-top:1px solid var(--line2,var(--line));white-space:nowrap}
-table.t th:nth-child(1),table.t td:nth-child(1){text-align:center;width:44px}
-table.t th:nth-child(2),table.t td:nth-child(2){text-align:left}
-table.t tr.r{cursor:pointer}table.t tr.r:hover{background:var(--surface2)}
-table.t tr.on{background:rgba(233,179,95,.22)}table.t tr.on td:nth-child(1){font-weight:700}
-table.t tr.gap td{text-align:center;opacity:.5;letter-spacing:4px;padding:4px}
-.xp{display:flex;justify-content:center;margin-top:12px}
-.chartw{overflow-x:auto;padding-bottom:4px}
-.chartw svg{display:block}
-.bt{fill:#4A7FB5;cursor:pointer}.bt.on{fill:#E9B35F}
-.ax{font:10px 'Be Vietnam Pro',sans-serif;fill:currentColor;opacity:.6}
-.tg{display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px}
-.info{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
-@media(max-width:768px){.info{grid-template-columns:1fr}}
-.box{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;line-height:1.5;display:flex;gap:10px;align-items:flex-start}
-.box .ic{color:#E9B35F;margin-top:2px}
-.box.red .ic{color:#D2574B}
-.hd2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
-.avg{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:600 12px 'Be Vietnam Pro',sans-serif;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
-.ln{stroke:#4A7FB5;stroke-width:2;fill:none;stroke-linejoin:round}.ar{fill:#4A7FB5;fill-opacity:.15}
-.mx{fill:#E9B35F}
-.pm{padding:60px 0;text-align:center}
-.sk{opacity:.55}
+#main .ic{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#main .ic.s{width:16px;height:16px}
+#main .tab{display:inline-flex;align-items:center;gap:6px}
+#main .pt{position:sticky;top:var(--hd-h,58px);z-index:15;background:var(--bg);border-bottom:1px solid var(--line);margin:0 -20px;padding:10px 20px}
+#main .pt-1{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;color:var(--ink)}
+#main .pt-2{display:flex;gap:8px;margin-top:8px}
+#main .sel{position:relative;display:flex;align-items:center;min-width:0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:12px}
+#main .sel.story{flex:1 1 auto}#main .sel.range{flex:0 0 auto}
+#main .sel>.ic{margin-left:10px;pointer-events:none}
+#main .sel select{appearance:none;-webkit-appearance:none;border:0;background:transparent;color:inherit;font:600 14px inherit;height:42px;padding:0 34px 0 8px;min-width:0;width:100%;text-overflow:ellipsis}
+#main .sel .car{position:absolute;right:10px;pointer-events:none}
+#main .blk{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0}
+#main .blk h2{display:flex;align-items:center;gap:8px;margin:0 0 2px;font-size:17px;color:var(--ink)}
+#main .blk .ds{margin:0 0 12px;font-size:13px;color:var(--mute)}
+#main .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:14px 0}
+#main .stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:16px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+#main .stat .ic{color:var(--gold);width:22px;height:22px}
+#main .stat b{font-size:26px;line-height:1.1;color:var(--ink)}
+#main .stat span{font-size:13px;color:var(--text2)}
+#main .sorts,#main .tg{display:flex;gap:8px;margin:0 0 12px}#main .tg{justify-content:flex-end}
+#main .tw,#main .chartw{overflow-x:auto}
+#main table.t{width:100%;border-collapse:collapse;font-size:14px}
+#main table.t th{font-size:11px;letter-spacing:.5px;text-align:right;padding:8px 6px;color:var(--mute);white-space:nowrap}
+#main table.t td{padding:11px 6px;text-align:right;border-top:1px solid var(--line2);white-space:nowrap}
+#main table.t th:nth-child(1),#main table.t td:nth-child(1){text-align:center;width:44px}
+#main table.t th:nth-child(2),#main table.t td:nth-child(2){text-align:left}
+#main table.t tr.r{cursor:pointer}#main table.t tr.r:hover{background:var(--surface2)}
+#main table.t tr.on{background:var(--sel)}#main table.t tr.on td:nth-child(1){font-weight:700}
+#main table.t tr.gap td{text-align:center;color:var(--mute);letter-spacing:4px;padding:4px}
+#main .xp{display:flex;justify-content:center;margin-top:12px}
+#main .bt{fill:var(--navy);cursor:pointer}#main .bt.on{fill:var(--gold)}
+#main .ax{font-size:10px;fill:var(--mute)}
+#main .info{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+#main .box{border:1px solid var(--line);border-radius:12px;padding:12px;font-size:14px;line-height:1.5;display:flex;gap:10px;align-items:flex-start}
+#main .box .ic{color:var(--gold);margin-top:2px}#main .box.red .ic{color:var(--danger)}
+#main .hd2{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#main .avg{border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px;font-weight:600;white-space:nowrap;display:inline-flex;gap:6px;align-items:center}
+#main .ln{stroke:var(--navy);stroke-width:2;fill:none;stroke-linejoin:round}#main .ar{fill:var(--navy);fill-opacity:.15}#main .mx{fill:var(--gold)}
+#main .pm{padding:60px 0;text-align:center;color:var(--mute)}
+@media(max-width:768px){#main .pt{margin:0 -12px;padding:10px 12px}#main .stats{grid-template-columns:repeat(2,1fr)}#main .stat{padding:18px 14px}#main .info{grid-template-columns:1fr}}
 </style></head>
 <body><header id="hd"></header>
 <main class="wrap" id="main"><p class="pm sk">Đang tải...</p></main>
@@ -100,10 +92,10 @@ async function boot(){
   try{
     const r=await db.collection('khotruyen').where('tacgia_id','==',uid).get();
     STORIES=r.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>((b.ngayTao&&b.ngayTao.toMillis())||0)-((a.ngayTao&&a.ngayTao.toMillis())||0));
-    if(!STORIES.length)return msg('Bạn chưa có truyện nào.',`<a class="ib" href="studio.html" aria-label="Viết truyện" title="Viết truyện">${ic('edit')}</a>`);
+    if(!STORIES.length)return msg('Bạn chưa có truyện nào.',`<a class="tab" href="studio.html" aria-label="Viết truyện" title="Viết truyện">${ic('edit')}</a>`);
     const want=new URLSearchParams(location.search).get('id');
     await pick((STORIES.find(s=>s.id===want)||STORIES[0]).id);
-  }catch(e){console.error(e);msg('Không tải được.','<button class="ib" onclick="boot()">Thử lại</button>')}
+  }catch(e){console.error(e);msg('Không tải được.','<button class="tab" onclick="boot()">Thử lại</button>')}
 }
 async function pick(id){
   S=STORIES.find(s=>s.id===id);sel=null;expanded=false;D=null;
@@ -116,7 +108,7 @@ async function pick(id){
       const c=await db.collection('khotruyen').doc(id).collection('chuong').orderBy('thutu').get();
       D.chuong=c.docs.filter(d=>{const x=d.data();return !x.trangthaichuong||x.trangthaichuong==='da_xuat_ban'}).map(d=>({id:d.id,ten:d.data().tenchuong||'',thutu:d.data().thutu||0}));
     }
-  }catch(e){console.error(e);if(S&&S.id===id)g('body').innerHTML='<p class="pm">Không tải được.<br><br><button class="ib" onclick="pick(S.id)">Thử lại</button></p>';return}
+  }catch(e){console.error(e);if(S&&S.id===id)g('body').innerHTML='<p class="pm">Không tải được.<br><br><button class="tab" onclick="pick(S.id)">Thử lại</button></p>';return}
   if(S.id===id)paint();
 }
 function shell(){
@@ -124,11 +116,9 @@ function shell(){
 <div class="pt-2"><label class="sel story">${ic('book')}<select id="ss" aria-label="Chọn truyện">${STORIES.map(s=>`<option value="${esc(s.id)}"${s.id===S.id?' selected':''}>${esc(s.tentruyen||'')}</option>`).join('')}</select>${ic('car','s car')}</label>
 <label class="sel range">${ic('cal')}<select id="sr" aria-label="Khoảng thời gian">${Object.keys(RL).map(k=>`<option value="${k}"${k===range?' selected':''}>${RL[k]}</option>`).join('')}</select>${ic('car','s car')}</label></div></div>
 <div id="body"></div>`;
-  const h=document.querySelector('.hd');if(h)document.documentElement.style.setProperty('--hdh',h.offsetHeight+'px');
   g('ss').onchange=e=>pick(e.target.value);
   g('sr').onchange=e=>{range=e.target.value;sel=null;expanded=false;paint()};
 }
-addEventListener('resize',()=>{const h=document.querySelector('.hd');if(h)document.documentElement.style.setProperty('--hdh',h.offsetHeight+'px')});
 
 function calc(){
   const R=(D.khoang&&D.khoang[range])||{},ch=R.ch||{};
@@ -168,10 +158,10 @@ function chapH(C){
   else if(sortBy==='doc')view=rows.slice(0,6).map(r=>({r}));
   else view=[...rows.slice(0,3).map(r=>({r})),{gap:1},...rows.slice(-3).map(r=>({r}))];
   const tr=view.map(v=>v.gap?'<tr class="gap"><td colspan="5">...</td></tr>':`<tr class="r${v.r.id===sel?' on':''}" data-row="${esc(v.r.id)}"><td>${v.r.n}</td><td>${esc(cut(v.r.ten))}</td><td>${N(v.r.luot)}</td><td>${P1(v.r.ret)}</td><td>${P1(v.r.end)}</td></tr>`).join('');
-  const more=n>6?`<div class="xp"><button class="ib" id="ex">${ic(expanded?'up':'car','s')}<span>${expanded?'Thu gọn':'Xem tất cả '+n+' chương'}</span></button></div>`:'';
+  const more=n>6?`<div class="xp"><button class="tab" id="ex">${ic(expanded?'up':'car','s')}<span>${expanded?'Thu gọn':'Xem tất cả '+n+' chương'}</span></button></div>`:'';
   return `<section class="blk"><h2>${ic('list')}Phân tích theo chương</h2>
 <p class="ds">Nhấn một hàng để chọn chương trên biểu đồ. Sắp xếp theo lượt đọc để tìm chương mạnh nhất.</p>
-<div class="sorts"><button class="ib${sortBy==='ch'?' on':''}" data-sort="ch" aria-label="Theo chương" title="Theo chương">${ic('list','s')}<span>Theo chương ↓</span></button><button class="ib${sortBy==='doc'?' on':''}" data-sort="doc" aria-label="Nhiều đọc nhất" title="Nhiều đọc nhất">${ic('flame','s')}<span>Nhiều đọc nhất</span></button></div>
+<div class="sorts"><button class="tab${sortBy==='ch'?' on':''}" data-sort="ch" aria-label="Theo chương" title="Theo chương">${ic('list','s')}<span>Theo chương ↓</span></button><button class="tab${sortBy==='doc'?' on':''}" data-sort="doc" aria-label="Nhiều đọc nhất" title="Nhiều đọc nhất">${ic('flame','s')}<span>Nhiều đọc nhất</span></button></div>
 <div class="tw"><table class="t"><thead><tr><th>CHƯƠNG</th><th>TIÊU ĐỀ</th><th>LƯỢT ĐỌC</th><th>GIỮ CHÂN</th><th>ĐỌC TỚI CUỐI</th></tr></thead><tbody>${tr||'<tr><td colspan="5" style="text-align:center;opacity:.6">Chưa có chương nào.</td></tr>'}</tbody></table></div>${more}</section>`;
 }
 function dropH(C){
@@ -189,7 +179,7 @@ function dropH(C){
   const cs=cur?`Chương ${cur.n} · ${N(cur.luot)} lượt đọc · giữ chân ${P1(cur.ret).replace(',0%','%')} · ${P1(cur.end).replace(',0%','%')} đọc tới cuối chương.`:'—';
   return `<section class="blk"><h2>${ic('drop')}Độc giả rớt ở chương nào?</h2>
 <p class="ds">Mỗi cột là số tài khoản có lượt đọc hợp lệ ở chương đó. Nhấn một cột để xem chi tiết chương.</p>
-<div class="tg"><button class="ib${mode==='luot'?' on':''}" data-mode="luot" aria-label="Lượt đọc" title="Lượt đọc">${ic('eye','s')}</button><button class="ib${mode==='ret'?' on':''}" data-mode="ret" aria-label="Giữ chân %" title="Giữ chân %">${ic('pct','s')}</button></div>
+<div class="tg"><button class="tab${mode==='luot'?' on':''}" data-mode="luot" aria-label="Lượt đọc" title="Lượt đọc">${ic('eye','s')}</button><button class="tab${mode==='ret'?' on':''}" data-mode="ret" aria-label="Giữ chân %" title="Giữ chân %">${ic('pct','s')}</button></div>
 ${chart}
 <div class="info"><div class="box red">${ic('drop')}<div><b>Điểm rớt lớn nhất</b><br>${drop}</div></div><div class="box">${ic('star')}<div><b>Chương đang chọn</b><br>${cs}</div></div></div></section>`;
 }
