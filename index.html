@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="css/style.css?v=8">
 <style>.more{display:block;margin:18px auto 0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:10px 22px;font:600 14px 'Be Vietnam Pro',sans-serif}</style></head>
 <body><header id="hd"></header>
-<nav class="tabs" id="tabs" aria-label="Xếp hạng"><button class="tab" data-t="doc">Đọc nhiều</button><button class="tab" data-t="moi">Mới</button><button class="tab" data-t="hoanthanh">Hoàn thành</button><button class="tab" data-t="vinhdanh" hidden>Vinh danh</button></nav>
+<nav class="tabs" id="tabs" aria-label="Xếp hạng"><button class="tab" data-t="moi">Mới</button><button class="tab" data-t="doc">Đọc nhiều</button><button class="tab" data-t="hoanthanh">Hoàn thành</button><button class="tab" data-t="vinhdanh" hidden>Vinh danh</button></nav>
 <main class="wrap"><div id="grid" class="grid"></div><div id="more"></div><div id="note" class="msg" style="display:none"></div><div class="upd" id="upd"></div></main>
 <footer id="footer"></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -15,8 +15,8 @@
 <script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
 <script>
 mountLayout();
-const TABS=['doc','moi','hoanthanh','vinhdanh'],cache={},authors={},g=id=>document.getElementById(id);
-let tab=sessionStorage.getItem('rp_tab')||'doc',shown=12,cur=null;
+const TABS=['moi','doc','hoanthanh','vinhdanh'],cache={},authors={},g=id=>document.getElementById(id);
+let tab=sessionStorage.getItem('rp_tab')||'moi',shown=12,cur=null;
 // Dự phòng khi bảng xếp hạng chưa được tính: truy vấn trực tiếp 12 truyện
 const base=()=>db.collection('khotruyen').where('congkhai','==',true);
 const Q={doc:()=>base().orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs),
@@ -63,6 +63,6 @@ document.addEventListener('rp-theme',()=>{});
 let swx=null;document.body.addEventListener('touchstart',e=>swx=e.touches[0].clientX,{passive:true});
 document.body.addEventListener('touchend',e=>{if(swx==null)return;const d=e.changedTouches[0].clientX-swx;swx=null;if(Math.abs(d)<70)return;const vis=TABS.filter(t=>!document.querySelector('.tab[data-t="'+t+'"]').hidden),i=vis.indexOf(tab)+(d<0?1:-1);if(vis[i])load(vis[i])});
 // Tab Vinh danh chỉ hiện khi đã có truyện được vinh danh trong tháng
-fetchTab('vinhdanh').then(r=>{cache.vinhdanh=r;if(r.rows.length)document.querySelector('.tab[data-t="vinhdanh"]').hidden=false;else if(tab==='vinhdanh')load('doc')}).catch(()=>{});
-load(TABS.includes(tab)?tab:'doc');
+fetchTab('vinhdanh').then(r=>{cache.vinhdanh=r;if(r.rows.length)document.querySelector('.tab[data-t="vinhdanh"]').hidden=false;else if(tab==='vinhdanh')load('moi')}).catch(()=>{});
+load(TABS.includes(tab)?tab:'moi');
 </script></body></html>
