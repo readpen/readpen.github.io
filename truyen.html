@@ -15,6 +15,8 @@
 .chh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.chh h2{margin:0}
 .chh .tools{display:flex;gap:6px}.chh input{padding:8px 12px;border:1px solid var(--line);border-radius:999px;font:inherit;font-size:13px;width:150px}.chh button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 12px;font-size:13px;color:var(--ink);font-weight:600}
 .chl{background:var(--surface);border-radius:12px;overflow:hidden}.chl a{display:flex;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line2);font-size:14px}.chl a:hover{background:var(--surface2)}.chl a span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chl a span+span{color:var(--mute);font-size:12px;flex-shrink:0}
+.tbs{display:flex;gap:8px;margin-bottom:12px}.tbs button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--ink);font-weight:600;display:inline-flex;gap:6px;align-items:center}.tbs button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+.cmbox{background:var(--surface);border-radius:12px;padding:6px 16px 12px}.cmbox .cm{height:auto}.cmbox .cm-list{overflow:visible}
 .more{display:block;margin:12px auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 20px;color:var(--ink);font-weight:600}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
 .rp label{display:block;text-align:left;margin:6px 0;font-size:14px}.rp textarea{width:100%;padding:10px;border:1px solid var(--input-line);border-radius:10px;font:inherit;margin:6px 0}
@@ -26,7 +28,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=8"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script><script src="js/binhluan.js?v=1"></script>
 <script>
 mountLayout();
 const ID=new URLSearchParams(location.search).get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment;
@@ -64,7 +66,7 @@ function render(){
 <p>Thể loại: ${esc(S.theloai||'')} - Trạng thái: ${esc(S.trangthai||'')} - Số chương: ${CH.length} chương</p><p>Lượt đọc: <b id="ld">${fmtNum(S.luotDoc||0)}</b> - Yêu thích: <b id="lt">${fmtNum(S.luotThich||0)}</b></p>
 <div class="sm"><button id="like" class="${liked?'on':''}">${liked?'♥ Đã thích':'♡ Yêu thích'}</button><button id="share">↗ Chia sẻ</button><button id="dots" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;left:auto;right:0"><button class="btn" id="rpt" style="background:var(--surface);color:var(--text);border-radius:0;width:100%;text-align:left">⚑ Báo cáo</button></div></div></div></div>
 <div class="sec"><h2>Giới thiệu</h2>${S.gioithieu&&S.gioithieu.trim()?`<div class="intro">${esc(S.gioithieu)}</div>`:'<div class="intro dim">Không tìm thấy phần giới thiệu tác phẩm này.</div>'}</div>
-<div class="sec"><div class="chh"><h2>Danh sách chương (${CH.length} chương)</h2><div class="tools"><button id="ord"></button><input id="fq" placeholder="Tìm chương..." aria-label="Tìm chương"></div></div><div id="chl"></div></div>
+<div class="sec"><div class="tbs"><button id="tCh" class="on" aria-label="Danh sách chương">${RPCmt.icon('list')}<span>Chương</span></button><button id="tCm" aria-label="Bình luận">${RPCmt.icon('bub')}<span>Bình luận</span></button></div><div id="pCh"><div class="chh"><h2>Danh sách chương (${CH.length} chương)</h2><div class="tools"><button id="ord"></button><input id="fq" placeholder="Tìm chương..." aria-label="Tìm chương"></div></div><div id="chl"></div></div><div id="pCm" class="cmbox" style="display:none"></div></div>
 <div class="sec" id="sim" style="display:none"><h2>Cùng thể loại</h2><div class="grid" id="simg"></div></div>`;
   document.getElementById('like').onclick=toggleLike;
   document.getElementById('share').onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname+'?id='+encodeURIComponent(ID)).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'))};
@@ -72,7 +74,15 @@ function render(){
   document.getElementById('rpt').onclick=report;
   document.getElementById('ord').onclick=()=>{desc=!desc;shown=50;list()};
   document.getElementById('fq').oninput=e=>{kw=stripVN(e.target.value.trim());shown=50;list()};
-  list();
+  list();cmTabs();
+}
+let cmTab='ch',cmMount=null;
+function cmTabs(){
+  const a=document.getElementById('tCh'),b=document.getElementById('tCm'),p=document.getElementById('pCh'),q=document.getElementById('pCm');
+  const set=x=>{cmTab=x;a.classList.toggle('on',x==='ch');b.classList.toggle('on',x==='cm');p.style.display=x==='ch'?'':'none';q.style.display=x==='cm'?'':'none';
+    if(cmMount){cmMount.destroy();cmMount=null}
+    if(x==='cm')cmMount=RPCmt.mount(q,{sid:ID,authorId:S.tacgia_id,chuongId:null})};
+  a.onclick=()=>set('ch');b.onclick=()=>set('cm');if(cmTab==='cm')set('cm');
 }
 function list(){
   document.getElementById('ord').textContent=desc?'Cũ nhất ↑↓':'Mới nhất ↑↓';

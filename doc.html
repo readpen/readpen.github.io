@@ -31,14 +31,20 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 .tts{display:none;gap:8px;align-items:center;flex-wrap:wrap;padding:0 0 8px}.tts.on{display:flex}
 .tts button,#mini button{border:1px solid rgba(128,128,128,.55);background:transparent;color:inherit;border-radius:999px;min-width:40px;height:36px;padding:0 12px;font:600 14px 'Be Vietnam Pro',sans-serif;display:inline-flex;align-items:center;justify-content:center}
 #mini{position:fixed;top:0;left:50%;transform:translate(-50%,-130%);z-index:30;display:flex;gap:6px;padding:6px 10px;background:var(--rbg);color:var(--rfg);border:1px solid rgba(128,128,128,.4);border-top:0;border-radius:0 0 16px 16px;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:transform .25s ease}#mini.on{transform:translate(-50%,0)}
-#lgp{right:auto;left:0;top:100%;width:190px}#lgp button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 14px;font:inherit;font-size:14px;height:auto;border-radius:0}
+#lgp{right:auto;left:0;top:100%;width:190px}
+.cms{position:fixed;inset:0;z-index:90;display:none}.cms-bg{position:absolute;inset:0;background:rgba(0,0,0,.45)}
+.cms-sh{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:min(700px,100%);height:68vh;max-height:calc(100dvh - 40px);background:var(--rbg);color:var(--rfg);border-radius:18px 18px 0 0;display:flex;flex-direction:column;box-shadow:0 -6px 24px rgba(0,0,0,.3);animation:cmup .22s ease}
+@keyframes cmup{from{transform:translate(-50%,40px);opacity:.4}to{transform:translate(-50%,0);opacity:1}}
+.cms-hd{flex:none;display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid rgba(128,128,128,.25)}.cms-hd b{font-size:15px}
+.cms-hd button{border:0;background:transparent;color:inherit;width:36px;height:36px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}.cms-hd button:hover{background:rgba(128,128,128,.18)}
+.cms-bd{flex:1;min-height:0;padding:0 16px}#lgp button{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 14px;font:inherit;font-size:14px;height:auto;border-radius:0}
 </style></head>
 <body><div id="mini" role="toolbar" aria-label="Điều khiển nghe truyện"><button id="mp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ms" aria-label="Dừng">■</button><button id="mr" aria-label="Tốc độ đọc">1x</button></div><div id="app"><div class="in"><p style="padding:60px 0;text-align:center;opacity:.6">Đang tải...</p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script><script src="js/binhluan.js?v=1"></script>
 <script>
 const P=new URLSearchParams(location.search),ID=P.get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment,eid=encodeURIComponent(ID||'');
 window.RP_OWN_THEME_COLOR=1;
@@ -74,6 +80,7 @@ async function init(){
   }catch(e){console.error(e);msg('Không tải được.','<button class="k" onclick="init()">Thử lại</button>')}
 }
 async function openCh(cid,push,pre){
+  cmClose();
   if(typeof T!=='undefined'&&T.s!=='idle'&&!T.nav)ttsStop();
   const i=LIST.findIndex(c=>c.id===cid);
   if(i<0)return msg('Chương này hiện không khả dụng.',`<a class="k" href="truyen.html?id=${eid}">Về trang giới thiệu</a>`);
@@ -90,9 +97,9 @@ function render(x){
   const nb=(first?'':'<button class="pv" aria-label="Chương trước">←</button>')+'<button class="tc" aria-label="Danh sách chương">≡</button>'+(last?'':'<button class="nx" aria-label="Chương sau">→</button>');
   const body=x.anBoi?'<p>Chương này đã bị ẩn.</p>':clean(x.noidung||'')||'<p>Chưa có nội dung chương.</p>';
   app.innerHTML=`<div class="in"><div class="l1">${esc(S.theloai||'')}</div><div class="l2">${esc(S.tentruyen)}</div></div>
-<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">${GLOBE}</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><div class="pop" id="ap"></div><div class="pop lgm" id="lgp" translate="no">${langMenuHtml()}</div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
+<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">${GLOBE}</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><button class="cmb" id="cm1" aria-label="Bình luận" title="Bình luận" style="gap:4px">${RPCmt.icon('bub')}<span id="cmn1"></span></button><div class="pop" id="ap"></div><div class="pop lgm" id="lgp" translate="no">${langMenuHtml()}</div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
 <div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
-<div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
+<div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="cm2" aria-label="Bình luận" title="Bình luận" style="gap:4px">${RPCmt.icon('bub')}<span id="cmn2"></span></button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
 ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang giới thiệu để xem truyện khác nhé.<br><a class="k" href="${home}">Về trang giới thiệu</a></div>`:''}</div>`;
   document.querySelector('.l3 b').onclick=ev=>ev.currentTarget.classList.toggle('full');
   document.querySelectorAll('.pv').forEach(b=>b.onclick=()=>openCh(LIST[i-1].id,true));
@@ -108,8 +115,30 @@ ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang 
   document.getElementById('lk').onclick=toggleLike;
   document.getElementById('sh').onclick=()=>navigator.clipboard.writeText(location.origin+location.pathname+'?id='+eid+'&c='+encodeURIComponent(curId)).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'));
   document.getElementById('dt').onclick=e=>{e.stopPropagation();document.getElementById('dm').classList.toggle('open')};
-  document.getElementById('rp').onclick=report;setWM();paintLike();
+  document.getElementById('rp').onclick=report;setWM();paintLike();cmBind();
 }
+// ===== Bình luận: nút trên thanh điều hướng + cuối chương mở chung một bottom sheet =====
+let CMN=null,cmMount=null;
+function cmNum(){['cmn1','cmn2'].forEach(i=>{const e=document.getElementById(i);if(e)e.textContent=CMN>0?CMN:''})}
+function cmBind(){
+  ['cm1','cm2'].forEach(i=>{const b=document.getElementById(i);if(b)b.onclick=cmOpen});
+  const id=curId;CMN=null;cmNum();
+  RPCmt.count(ID,id).then(n=>{if(id===curId){CMN=n;cmNum()}}).catch(()=>{});
+}
+function cmOpen(){
+  if(CUR<0)return;let s=document.getElementById('cms');
+  if(!s){s=document.createElement('div');s.id='cms';s.className='cms';
+    s.innerHTML=`<div class="cms-bg"></div><div class="cms-sh" role="dialog" aria-modal="true" aria-label="Bình luận"><div class="cms-hd"><b>Bình luận</b><button id="cmx" aria-label="Đóng" title="Đóng">${RPCmt.icon('x')}</button></div><div class="cms-bd" id="cmb"></div></div>`;
+    document.body.appendChild(s);s.querySelector('.cms-bg').onclick=cmClose;s.querySelector('#cmx').onclick=cmClose}
+  s.style.display='block';document.body.style.overflow='hidden';
+  if(cmMount)cmMount.destroy();
+  cmMount=RPCmt.mount(document.getElementById('cmb'),{sid:ID,authorId:S.tacgia_id,chuongId:curId,chuongSo:CUR+1,onCount:d=>{CMN=Math.max(0,(CMN||0)+d);cmNum()}});
+}
+function cmClose(){
+  const s=document.getElementById('cms');if(!s||s.style.display==='none')return;
+  s.style.display='none';document.body.style.overflow='';if(cmMount){cmMount.destroy();cmMount=null}
+}
+addEventListener('keydown',e=>{if(e.key==='Escape')cmClose()});
 function drawAa(){
   const ln=y=>`<svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">${y.map(v=>`<path d="M4 ${v}h14"/>`).join('')}</svg>`;
   const p=document.getElementById('ap');
