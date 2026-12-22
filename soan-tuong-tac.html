@@ -34,7 +34,7 @@ img.av{object-fit:cover}.slot{flex:1;text-align:center;font-size:11px;cursor:poi
  <details class="box"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
 </div>
 <div><div id="canh"></div><button class="b" data-a="addc">Thêm cảnh</button></div>
-<div id="acts"><span id="msg" role="status"></span><button class="b" data-a="play">Chơi thử</button><button class="b g" data-a="save">Lưu bản nháp</button></div>
+<div id="acts"><span id="msg" role="status"></span><button class="b" data-a="play">Chơi thử</button><button class="b g" data-a="save">Lưu</button><button class="b g" data-a="pub" id="pub">Đăng truyện</button><a class="b" style="text-decoration:none" href="choi-tuong-tac.html">Xem truyện đã đăng</a></div>
 </main>
 <div id="play" hidden></div>
 <footer id="footer"></footer>
@@ -61,6 +61,7 @@ const blank=()=>({ten:'',boiCanh:'',nv:[{ten:'Lan',bo:'nu1'}],canh:[{id:'c1',tin
 const opts=(a,v)=>a.map(([k,t])=>`<option value="${h(k)}"${k===v?' selected':''}>${h(t)}</option>`).join('');
 const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&&n.anh&&(n.anh[st]||n.anh.thuong);if(u)return `<img class="av" src="${h(u)}" alt="${h(ai+' '+ST[st][0])}">`;return `<span class="av" style="background:${n?BO[n.bo][1]:'#8883'}">${n?ST[st][1]:ai==='Bạn'?'🧑':'📖'}</span>`};
 function draw(){
+ $('pub').textContent=d.congkhai?'Gỡ xuống':'Đăng truyện';
  $('ten').value=d.ten;$('bc').value=d.boiCanh;
  $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}</div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
@@ -119,13 +120,13 @@ function play(cid,k){
  p.onclick=e=>{const b=e.target.dataset;if(b.p==='x')p.hidden=true;else if(b.p==='n')play(cid,k+1);else if(b.c!==undefined)play(b.c,1)};
  p.scrollTop=p.scrollHeight;
 }
-async function save(){
+async function save(pub){
  if(!uid)return needLogin('soan-tuong-tac.html');
  if(!d.ten.trim())return say('Nhập tên truyện trước khi lưu.');
  const col=db.collection('tuongtac'),ref=id?col.doc(id):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
- const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,congkhai:false,capNhatAt:now};
+ const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now};
  say('Đang lưu...');
- try{await upload();data.nv=d.nv;await ref.set(id?data:{...data,ngayTao:now},{merge:true});if(!id){id=ref.id;$('mine').add(new Option(data.ten,id,true,true))}dirty=false;drop();list[id]=copy(d);draw();const n=broken(d);say('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(n?'. Còn '+n+' lựa chọn chưa nối cảnh.':'.'))}
+ try{await upload();data.nv=d.nv;await ref.set(id?data:{...data,ngayTao:now},{merge:true});if(!id){id=ref.id;$('mine').add(new Option(data.ten,id,true,true))}d.congkhai=data.congkhai;dirty=false;drop();list[id]=copy(d);draw();const n=broken(d);say('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(n?'. Còn '+n+' lựa chọn chưa nối cảnh.':'.'))}
  catch(e){say(e.code==='permission-denied'?'Chưa lưu được: kiểm tra đã đăng Rules mới chưa.':'Chưa lưu được: '+e.message)}
 }
 const list={};
@@ -134,7 +135,10 @@ async function open_(v){
  drop();id=v||null;d=v?copy(list[v]||blank()):blank();dirty=false;say('');draw();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i,j}=b.dataset;
- if(a==='save')return save();if(a==='play')return play(d.canh[0].id,1);
+ if(a==='save')return save();
+ if(a==='pub'){if(d.congkhai)return save(false);
+  if(d.canh.some(c=>!c.tin.some(t=>t.nd.trim())||c.chon.some(o=>!o.nd.trim()))||broken(d))return say('Chưa đăng được: có cảnh trống hoặc lựa chọn chưa nối.');
+  if(!confirm('Đăng truyện cho mọi người chơi?'))return;return save(true)}if(a==='play')return play(d.canh[0].id,1);
  if(a==='addnv'){let n=d.nv.length+1;while(d.nv.some(x=>x.ten==='Nhân vật '+n))n++;d.nv.push({ten:'Nhân vật '+n,bo:Object.keys(BO)[d.nv.length%6]})}
  if(a==='own')d.nv[i].bo='rieng';
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}

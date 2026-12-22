@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Truyện tương tác - ReadPen</title>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:wght@700&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=11">
+<style>
+#pg{max-width:620px;margin:0 auto;padding:16px}
+#pg h1{font:700 28px 'EB Garamond',serif;margin:0 0 8px}
+.it,.say{display:block;border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:14px;padding:10px 14px;color:inherit;text-decoration:none}
+.it{margin-top:10px}
+.line{display:flex;gap:10px;margin-top:12px;align-items:flex-start}
+.line.me{flex-direction:row-reverse}
+.av{width:52px;height:52px;flex:none;border-radius:50%;display:grid;place-items:center;font-size:28px;object-fit:cover}
+.say{font:16px/1.65 'Noto Serif',serif;white-space:pre-wrap}
+.tale{margin-top:12px;font:16px/1.7 'Noto Serif',serif;white-space:pre-wrap}
+.b{border:1px solid var(--line,#ddd);background:var(--surface,#fff);color:inherit;border-radius:999px;padding:11px 18px;font:600 15px 'Be Vietnam Pro',sans-serif;cursor:pointer;text-decoration:none}
+.b.g{background:#E9B35F;border-color:#E9B35F;color:#0A3560}
+#go{display:flex;flex-direction:column;gap:8px;margin:18px 0}
+#top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+</style></head>
+<body><header id="hd"></header><main id="pg">Đang tải...</main><footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=11"></script>
+<script>
+mountLayout({noSearch:true});
+(()=>{
+const pg=document.getElementById('pg'),id=new URLSearchParams(location.search).get('id'),col=db.collection('tuongtac');
+const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ST={thuong:'🙂',vui:'😄',buon:'😢',gian:'😠',ngac:'😮'};
+const BO={nu1:'#f4c9d6',nu2:'#d9c9f4',nu3:'#f8dfb0',nam1:'#bfd8f2',nam2:'#c6e6cf',nam3:'#d6d3cc'};
+let d,way,k,staff=false;
+const KEY='rp_tt_'+id;
+const line=t=>{
+ if(t.ai==='Lời kể')return `<div class="tale">${h(t.nd)}</div>`;
+ const n=(d.nv||[]).find(x=>x.ten===t.ai),u=n&&n.bo==='rieng'&&n.anh&&(n.anh[t.st]||n.anh.thuong);
+ const f=u?`<img class="av" src="${h(u)}" alt="">`:`<span class="av" style="background:${BO[n?.bo]||'#8883'}">${n?ST[t.st]||ST.thuong:'🧑'}</span>`;
+ return `<div class="line${t.ai==='Bạn'?' me':''}">${f}<div class="say"><b>${h(t.ai)}</b><br>${h(t.nd)}</div></div>`;
+};
+const scene=c=>d.canh.find(x=>x.id===c);
+function show(){
+ try{localStorage.setItem(KEY,JSON.stringify({way,k}))}catch(e){}
+ const cur=scene(way[way.length-1]);
+ const tin=way.flatMap((c,i)=>i<way.length-1?scene(c).tin:cur.tin.slice(0,k));
+ const next=k<cur.tin.length?'<button class="b g" data-a="n">Tiếp</button>':cur.chon.length?cur.chon.map(o=>`<button class="b g" data-c="${h(o.den)}">${h(o.nd)}</button>`).join(''):'<b>Hết truyện</b>';
+ pg.innerHTML=`<div id="top"><a class="b" href="choi-tuong-tac.html">Truyện khác</a><button class="b" data-a="r">Chơi lại</button>${staff&&d.congkhai?'<button class="b" data-a="hide">Gỡ truyện</button>':''}</div>
+ <h1>${h(d.ten)}</h1><p>${h(d.boiCanh)}</p>${tin.map(line).join('')}<div id="go">${next}</div>`;
+}
+const restart=()=>{way=[d.canh[0].id];k=1;show()};
+pg.onclick=async e=>{
+ const b=e.target.closest('button');if(!b)return;const{a,c}=b.dataset;
+ if(a==='r')return restart();
+ if(a==='hide'){if(!confirm('Gỡ truyện này khỏi mục truyện tương tác?'))return;try{await col.doc(id).update({congkhai:false,anBoi:true});d.congkhai=false;show()}catch(err){alert('Chưa gỡ được: '+err.message)}return}
+ if(a==='n')k++;else if(c!==undefined){if(!scene(c))return alert('Cảnh này chưa được viết.');way.push(c);k=1}
+ show();document.getElementById('go').scrollIntoView({block:'end'});
+};
+async function start(){
+ try{
+  if(!id){const q=await col.where('congkhai','==',true).limit(24).get();
+   pg.innerHTML='<h1>Truyện tương tác</h1><a class="b g" href="soan-tuong-tac.html">Studio tương tác</a>'+(q.docs.map(x=>`<a class="it" href="?id=${x.id}"><b>${h(x.data().ten)}</b><br>${h((x.data().boiCanh||'').slice(0,120))}</a>`).join('')||'<p>Chưa có truyện nào. Hãy đăng truyện đầu tiên.</p>');return}
+  const s=await col.doc(id).get();d=s.data();
+  if(!d||!d.canh?.length)throw 0;
+  let p=null;try{p=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  if(p?.way?.length&&p.way.every(scene)){way=p.way;k=p.k;show()}else restart();
+ }catch(e){console.warn(e);pg.innerHTML='Không mở được truyện này. <a href="choi-tuong-tac.html">Xem truyện khác</a>'}
+}
+let started=false;
+firebase.auth().onAuthStateChanged(async u=>{
+ if(u){try{const a=await db.collection('tacgia').doc(u.uid).get();staff=['admin','chu_web'].includes(a.data()?.vaitro)}catch(e){}}
+ if(!started){started=true;start()}else if(d&&way)show();
+});
+})();
+</script></body></html>
