@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="vi"><head><script src="js/theme.js?v=1"></script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pen của tôi - ReadPen</title><meta name="theme-color" content="#FDFBF4">
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css?v=9">
+<style>
+.pw{max-width:560px}h1,h2{color:var(--ink)}h2{font-size:16px;margin:26px 0 8px}
+.bal{font:700 64px/1.1 'EB Garamond',serif;color:var(--goldtx)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line);font-size:14px}
+.note{color:var(--mute);font-size:12.5px;line-height:1.6}
+</style></head>
+<body><header id="hd"></header>
+<main class="wrap pw"><h1>Pen của tôi</h1><div id="box" class="msg">Đang tải...</div></main>
+<footer id="footer"></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=10"></script>
+<script>
+mountLayout();
+const box=$('#box'),row=(a,b)=>`<div class="row"><span>${a}</span><b>${b}</b></div>`;
+async function load(){
+  if(!ME){box.textContent='Hãy đăng nhập để xem Pen.';needLogin('pen.html');return}
+  try{
+    const u=db.collection('tacgia').doc(ME.uid),today=new Date(Date.now()+7*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+    const [t,d,c]=await Promise.all([u.collection('pen').doc('tong').get(),u.collection('pen_ngay').doc(today).get(),db.collection('caidat').doc('pen').get()]);
+    const T=t.data()||{},D=d.data()||{},C=c.data()||{};
+    box.className='';
+    box.innerHTML=`<div class="bal">${(T.kiemDuoc||0)-(T.daDot||0)}</div><div class="note">Pen hiện có. Pen mới được cộng sau khoảng 30 phút.</div>
+<h2>Hôm nay</h2>${row('Pen từ đọc chương',(D.doc||0)+'/'+(C.penDocToiDaNgay??25))}${row('Chương đăng được tính',(D.dang||0)+'/'+(C.penDangToiDaChuongNgay??3))}
+<h2>Cách nhận Pen</h2>${row('Đọc 1 chương của người khác','+'+(C.penDocMoiChuong??1))}${row('Đăng 1 chương','+'+(C.penDangChuong??10))}
+<h2>Đã vinh danh</h2><div id="hist" class="note">Đang tải...</div>
+<p class="note">Pen không phải tiền, không mua bán và không quy đổi.</p>`;
+    history();
+  }catch(e){console.error(e);box.textContent='Không tải được Pen. Hãy tải lại trang.'}
+}
+async function history(){
+  const h=$('#hist');
+  try{
+    const r=await db.collectionGroup('vinhdanh').where('uid','==',ME.uid).limit(50).get();
+    if(r.empty){h.textContent='Bạn chưa tặng Pen cho tác phẩm nào.';return}
+    const docs=r.docs.sort((a,b)=>b.data().thang-a.data().thang);
+    const rows=await Promise.all(docs.map(async d=>{const x=d.data(),id=d.ref.parent.parent.id;let n='Truyện đã ẩn';try{n=(await db.collection('khotruyen').doc(id).get()).data().tentruyen}catch(e){}
+      return row(`<a href="truyen.html?id=${encodeURIComponent(id)}">${esc(n)}</a> (tháng ${x.thang%100}/${Math.floor(x.thang/100)})`,x.soPen+' Pen')}));
+    h.className='';h.innerHTML=rows.join('');
+  }catch(e){console.warn(e);h.textContent='Chưa tải được lịch sử vinh danh.'}
+}
+document.addEventListener('rp-auth',load);
+</script></body></html>

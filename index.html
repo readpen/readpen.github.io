@@ -3,7 +3,7 @@
 <title>ReadPen - Every Pen, A World.</title><meta name="theme-color" content="#FDFBF4">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 <style>.more{display:block;margin:18px auto 0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:10px 22px;font:600 14px 'Be Vietnam Pro',sans-serif}</style></head>
 <body><header id="hd"></header>
 <nav class="tabs" id="tabs" aria-label="Xếp hạng"><button class="tab" data-t="moi">Mới</button><button class="tab" data-t="doc">Đọc nhiều</button><button class="tab" data-t="hoanthanh">Hoàn thành</button><button class="tab" data-t="vinhdanh" hidden>Vinh danh</button></nav>
@@ -12,7 +12,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=10"></script>
 <script>
 mountLayout();
 const TABS=['moi','doc','hoanthanh','vinhdanh'],cache={},authors={},g=id=>document.getElementById(id);
@@ -24,7 +24,7 @@ moi:()=>base().orderBy('chuongMoiNhatAt','desc').limit(60).get().then(r=>r.docs.
 hoanthanh:()=>base().where('trangthai','==','Hoàn thành').orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs)};
 async function fetchTab(t){
   try{const b=await db.collection('bangxephang').doc(t).get();
-    if(b.exists&&(b.data().danhSach||[]).length){const x=b.data();let rows=x.danhSach.map(r=>({id:r.id,tentruyen:r.ten,biatruyen:r.bia||r.biatruyen||'',theloai:r.theLoai,au:r.tacGia}));if(t==='moi')rows=await bu(rows);return{at:x.capNhatAt,rows}}}catch(e){console.warn('bangxephang',e)}
+    if(b.exists&&(b.data().danhSach||[]).length){const x=b.data();let rows=x.danhSach.map(r=>({id:r.id,tentruyen:r.ten,biatruyen:r.bia||r.biatruyen||'',theloai:r.theLoai,au:r.tacGia,luotDoc:r.luotDoc}));if(t==='moi')rows=await bu(rows);return{at:x.capNhatAt,rows}}}catch(e){console.warn('bangxephang',e)}
   if(t==='vinhdanh')return{rows:[]};
   const rows=(await Q[t]()).map(d=>({id:d.id,...d.data()}));
   await Promise.all([...new Set(rows.map(s=>s.tacgia_id).filter(Boolean))].filter(i=>!(i in authors)).map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();authors[i]=a.exists?a.data().butdanh:null}catch(e){authors[i]=null}}));
@@ -40,7 +40,7 @@ async function bu(rows){
 // Đối chiếu bìa/tên mới nhất (và loại truyện đã bị ẩn/xóa) cho các truyện đang hiển thị
 async function show(){
   const rs=cur.rows.slice(0,shown).filter(r=>!r._f);
-  await Promise.all(rs.map(async r=>{r._f=1;try{const d=await db.collection('khotruyen').doc(r.id).get();if(!d.exists||d.data().congkhai===false){r._x=1;return}const g=d.data();r.biatruyen=g.biatruyen||r.biatruyen;r.tentruyen=g.tentruyen||r.tentruyen}catch(e){r._x=1}}));
+  await Promise.all(rs.map(async r=>{r._f=1;try{const d=await db.collection('khotruyen').doc(r.id).get();if(!d.exists||d.data().congkhai===false){r._x=1;return}const g=d.data();r.biatruyen=g.biatruyen||r.biatruyen;r.tentruyen=g.tentruyen||r.tentruyen;r.luotDoc=g.luotDoc??r.luotDoc}catch(e){r._x=1}}));
   paint();
 }
 async function load(t){
