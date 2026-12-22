@@ -36,15 +36,17 @@ async function credit(uid, items, cfg) {
 }
 
 // Đọc các bản ghi mới sau mốc, gom theo người, cộng xong mới lưu mốc.
-async function scan(key, group, field, toItem, cfg, cursor) {
+async function scan(key, group, field, toItem, cfg, cursor, back = 0) {
+  let from = cursor - back; // đọc lùi để không sót chương hẹn lịch ghi giờ cũ
   for (let page = 0; page < 10; page++) {
-    const r = await db.collectionGroup(group).where(field, '>', TS.fromMillis(cursor)).orderBy(field).limit(200).get();
+    const r = await db.collectionGroup(group).where(field, '>', TS.fromMillis(from)).orderBy(field).limit(200).get();
     if (r.empty) break;
     const by = {};
     for (const d of r.docs) {
       const at = d.data()[field].toMillis(), it = await toItem(d, at);
       if (it) (by[it.uid] = by[it.uid] || []).push(it);
-      cursor = at;
+      from = at;
+      cursor = Math.max(cursor, at);
     }
     for (const [uid, items] of Object.entries(by)) await credit(uid, items, cfg);
     await state.set({ [key]: cursor }, { merge: true });
@@ -72,6 +74,6 @@ async function scan(key, group, field, toItem, cfg, cursor) {
     const ref = d.ref.parent.parent, st = await story(ref), x = d.data();
     if (!st || st.anBoi || x.anBoi || x.trangthaichuong !== 'da_xuat_ban') return null;
     return { uid: st.tacgia_id, loai: 'dang', day: day(at), id: `dang_${ref.id}_${d.id}` };
-  }, cfg, s.dang || start);
+  }, cfg, s.dang || start, 6 * 3600e3);
   console.log('pen: xong');
 })().catch(e => { console.error('[pen]', e.message); process.exit(1); });
