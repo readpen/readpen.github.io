@@ -31,11 +31,14 @@ function paintAvatar(){
   const a=$('#auth-area');if(!a)return;
   if(!ME){a.innerHTML='<button class="avatar-btn" id="av" aria-label="Đăng nhập"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></button>';$('#av').onclick=e=>{e.stopPropagation();openLogin()};return}
   const nm=PROFILE?.butdanh||ME.displayName||'?';
-  a.innerHTML=`<button class="avatar-btn" id="av" aria-label="Tài khoản" aria-haspopup="true" aria-expanded="false">${AV()?`<img src="${esc(AV())}" alt="" referrerpolicy="no-referrer">`:esc(nm[0].toUpperCase())}</button><div class="pop" id="user-menu"><a href="ho-so.html">Hồ sơ</a><a href="hoat-dong.html">Hoạt động</a><a href="dieu-khoan.html">Điều khoản</a><a href="lien-he.html">Liên hệ</a><a href="cai-dat.html">Cài đặt</a>${isStaff()?'<a href="quan-tri.html">Quản trị</a>':''}<button id="thm2" class="mob-only"></button><button id="lo">Đăng xuất</button></div>`;
-  $('#av').onclick=e=>{e.stopPropagation();togglePop($('#av'),$('#user-menu'))};
+  a.innerHTML=`<button class="avatar-btn" id="av" aria-label="Tài khoản" aria-haspopup="true" aria-expanded="false">${AV()?`<img src="${esc(AV())}" alt="" referrerpolicy="no-referrer">`:esc(nm[0].toUpperCase())}</button><div class="pop" id="user-menu"><a href="ho-so.html">Hồ sơ</a><a href="hoat-dong.html">Hoạt động</a><a href="pen.html" id="mpen">Pen của tôi</a><a href="dieu-khoan.html">Điều khoản</a><a href="lien-he.html">Liên hệ</a><a href="cai-dat.html">Cài đặt</a>${isStaff()?'<a href="quan-tri.html">Quản trị</a>':''}<button id="thm2" class="mob-only"></button><button id="lo">Đăng xuất</button></div>`;
+  $('#av').onclick=e=>{e.stopPropagation();togglePop($('#av'),$('#user-menu'));penMenu()};
   $('#user-menu').onclick=e=>e.stopPropagation();
   $('#thm2').onclick=()=>{setTheme(RPTheme.dark()?'sang':'toi');$('#user-menu').classList.remove('open')};paintTheme();
   $('#lo').onclick=async()=>{await auth.signOut();openLogin()};
+}
+async function penMenu(){
+  try{const d=(await db.collection('tacgia').doc(ME.uid).collection('pen').doc('tong').get()).data()||{},a=$('#mpen');if(a)a.textContent='Pen của tôi: '+((d.kiemDuoc||0)-(d.daDot||0))}catch(e){console.warn('pen',e)}
 }
 function modal(html){closeModal();const m=document.createElement('div');m.className='modal';m.id='modal';m.innerHTML=`<div class="mcard" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(m);return m}
 function closeModal(){$('#modal')?.remove()}
@@ -65,7 +68,7 @@ auth.onAuthStateChanged(async u=>{
   paintAvatar();document.dispatchEvent(new Event('rp-auth'));
 });
 function coverHtml(t,url){const ok=url&&String(url).startsWith('http');return `<div class="cover">${ok?`<img src="${esc(url)}" alt="Bìa ${esc(t)}" loading="lazy" width="300" onerror="this.parentNode.innerHTML=LOGO">`:LOGO}</div>`}
-function cardHtml(s,author){return `<a class="card" href="truyen.html?id=${encodeURIComponent(s.id)}" title="${esc(s.tentruyen)}">${coverHtml(s.tentruyen,s.biatruyen)}<h3>${esc(s.tentruyen)}</h3><div class="m">${esc(author||'Không xác định')}</div><div class="m">${esc(s.theloai||'')}</div></a>`}
+function cardHtml(s,author){return `<a class="card" href="truyen.html?id=${encodeURIComponent(s.id)}" title="${esc(s.tentruyen)}"><div class="cover-box">${coverHtml(s.tentruyen,s.biatruyen)}${s.luotDoc>0?`<span class="views" aria-label="${s.luotDoc} lượt đọc">👁 ${fmtNum(s.luotDoc)}</span>`:''}</div><h3>${esc(s.tentruyen)}</h3><div class="m">${esc(author||'Không xác định')}</div><div class="m">${esc(s.theloai||'')}</div></a>`}
 
 const SUN='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',MOON='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>';
 function paintTheme(){const d=RPTheme.dark(),b=$('#thm'),m=$('#thm2');if(b){b.innerHTML=d?SUN:MOON;b.title=d?'Chuyển sang chế độ sáng':'Chuyển sang chế độ tối'}if(m)m.textContent=d?'☀ Chế độ sáng':'☾ Chế độ tối'}
