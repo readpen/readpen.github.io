@@ -4,7 +4,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:wght@700&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css?v=11">
 <style>
-#st{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:320px 1fr;align-items:start}
+#st{max-width:1100px;margin:0 auto;padding:16px;display:grid;gap:16px;grid-template-columns:380px minmax(0,1fr);align-items:start}
 #st h1{grid-column:1/-1;margin:0;font:700 26px 'EB Garamond',serif}
 .box{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:14px;margin-bottom:12px}
 #st input,#st select,#st textarea{width:100%;box-sizing:border-box;border:1px solid var(--line,#ddd);border-radius:10px;padding:9px;background:transparent;color:inherit;font:16px 'Be Vietnam Pro',sans-serif}
@@ -20,7 +20,7 @@
 img.av{object-fit:cover}.slot{flex:1;text-align:center;font-size:11px;cursor:pointer}.slot .av{margin:auto;width:48px;height:48px}
 .say{font:16px/1.6 'Noto Serif',serif;border:1px solid var(--line,#ddd);border-radius:14px;padding:8px 12px}
 @media(max-width:768px){#st{grid-template-columns:1fr}}
-.av{flex:none}#st #nvs input{flex:1;min-width:0}#st #nvs select{width:105px;flex:none}
+.av{flex:none}#st #nvs input{flex:1;min-width:0}#st #nvs select{flex:1;min-width:0}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
@@ -62,7 +62,7 @@ const opts=(a,v)=>a.map(([k,t])=>`<option value="${h(k)}"${k===v?' selected':''}
 const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&&n.anh&&(n.anh[st]||n.anh.thuong);if(u)return `<img class="av" src="${h(u)}" alt="${h(ai+' '+ST[st][0])}">`;return `<span class="av" style="background:${n?BO[n.bo][1]:'#8883'}">${n?ST[st][1]:ai==='Bạn'?'🧑':'📖'}</span>`};
 function draw(){
  $('ten').value=d.ten;$('bc').value=d.boiCanh;
- $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:`<div class="row"><button class="b" data-a="own" data-i="${i}">Tải ảnh riêng</button></div>`}`).join('');
+ $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}</div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
  $('canh').innerHTML=d.canh.map((c,i)=>`<section class="box"><div class="row"><b style="flex:1">Cảnh ${h(c.id)}</b>${d.canh.length>1?`<button class="b" data-a="delc" data-i="${i}">Xóa cảnh</button>`:''}</div>
  ${c.tin.map((t,j)=>`<div class="line">${face(t.ai,t.st)}<div><div class="row" style="margin:0"><select data-k="ai" data-i="${i}" data-j="${j}">${opts(who,t.ai)}</select>${d.nv.some(n=>n.ten===t.ai)?`<select data-k="st" data-i="${i}" data-j="${j}">${opts(sts,t.st)}</select>`:''}<button class="b" data-a="delt" data-i="${i}" data-j="${j}" aria-label="Xóa tin">✕</button></div><div class="row"><textarea rows="2" data-k="nd" data-i="${i}" data-j="${j}" placeholder="Nội dung">${h(t.nd)}</textarea></div></div></div>`).join('')}
