@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <script src="js/theme.js?v=1"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ReadPen — Truyện tương tác</title>
+  <meta name="theme-color" content="#FDFBF4">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=11">
+  <style>
+    .play-wrap{max-width:980px;margin:0 auto;padding:16px}
+    .play-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:14px}
+    .play-title{margin:0;font:700 20px/1.3 'Noto Serif',serif}
+    .play-meta{font-size:13px;opacity:.75}
+    .badge{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 10px;font:600 12px 'Be Vietnam Pro',sans-serif}
+    .play-grid{display:grid;grid-template-columns:280px 1fr;gap:16px;align-items:start}
+    @media(max-width:820px){.play-grid{grid-template-columns:1fr}}
+    .stage{border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px;position:sticky;top:14px}
+    .portrait{width:100%;aspect-ratio:3/4;border-radius:10px;object-fit:cover;background:var(--line);display:block}
+    .expr-bar{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin-top:8px}
+    .expr-btn{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:8px;padding:6px 4px;font:600 11px 'Be Vietnam Pro',sans-serif;cursor:pointer}
+    .expr-btn.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+    .pack-row{display:flex;gap:8px;margin-top:10px}
+    .pack-row select,.pack-row button{font:600 12px 'Be Vietnam Pro',sans-serif;border:1px solid var(--line);border-radius:8px;padding:7px 9px;background:var(--surface);color:var(--ink)}
+    .pack-row select{flex:1;min-width:0}
+    .chat-box{border:1px solid var(--line);background:var(--surface);border-radius:14px;display:flex;flex-direction:column;min-height:540px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);align-items:center}
+    .btn-pill{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:6px 12px;font:600 12px 'Be Vietnam Pro',sans-serif;cursor:pointer}
+    .btn-pill.primary{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+    .log{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px;max-height:62vh;overflow:auto}
+    .msg-row{max-width:86%;padding:10px 13px;border-radius:12px;font:400 14.5px/1.6 'Noto Serif',serif}
+    .msg-row.ai{align-self:flex-start;border:1px solid var(--line);background:var(--bg,#FDFBF4)}
+    .msg-row.user{align-self:flex-end;background:var(--ink);color:var(--surface)}
+    .msg-who{font:700 11px 'Be Vietnam Pro',sans-serif;opacity:.7;margin-bottom:4px}
+    .checkpoint{align-self:center;font:600 12px 'Be Vietnam Pro',sans-serif;padding:4px 12px;border-radius:999px;border:1px dashed var(--line);opacity:.85}
+    .composer{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
+    .composer textarea{flex:1;resize:none;min-height:44px;max-height:120px;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font:400 14px/1.4 'Be Vietnam Pro',sans-serif;background:transparent;color:var(--ink)}
+    .drawer{margin-top:16px;border:1px solid var(--line);background:var(--surface);border-radius:14px;padding:12px 14px}
+    .branch-item{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13.5px}
+    .branch-item:first-of-type{border-top:none}
+  </style>
+</head>
+<body>
+  <header id="hd"></header>
+  <main class="play-wrap">
+    <div class="play-head">
+      <div>
+        <h1 class="play-title" id="storyTitle">Đang tải truyện...</h1>
+        <div class="play-meta" id="storyMeta">Neo: Chương 1 · Nhánh cấp 1 · Vai của bạn: <strong id="userRole">Độc giả</strong></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center">
+        <span class="badge" id="modeBadge">Chế độ: Thử nghiệm</span>
+        <a class="btn-pill" id="backStory" href="index.html">← Trang truyện</a>
+      </div>
+    </div>
+
+    <div class="play-grid">
+      <aside class="stage">
+        <img class="portrait" id="portrait" alt="Biểu cảm nhân vật">
+        <div class="expr-bar" id="exprBar">
+          <button class="expr-btn on" data-k="0">Thường</button>
+          <button class="expr-btn" data-k="1">Vui</button>
+          <button class="expr-btn" data-k="2">Giận</button>
+          <button class="expr-btn" data-k="3">Buồn</button>
+          <button class="expr-btn" data-k="4">Bất ngờ</button>
+        </div>
+        <div class="pack-row">
+          <select id="packSelect" aria-label="Bộ 5 ảnh nhân vật">
+            <option value="preset_youth_m">Bộ mẫu: Thanh niên nam (5 ảnh)</option>
+            <option value="preset_cat">Bộ mẫu: Mèo (5 ảnh)</option>
+            <option value="custom">Bộ 5 ảnh riêng của tác giả</option>
+          </select>
+          <button id="openUpload" type="button">Tải 5 ảnh</button>
+        </div>
+      </aside>
+
+      <section class="chat-box">
+        <div class="toolbar">
+          <button class="btn-pill" id="btnLoadDraft" type="button">Tải nháp</button>
+          <button class="btn-pill" id="btnResetDraft" type="button">Xóa đoạn thử</button>
+          <button class="btn-pill primary" id="btnCommit" type="button">Chốt mốc neo</button>
+          <button class="btn-pill" id="btnPublishBranch" type="button">Chia sẻ nhánh #1</button>
+        </div>
+        <div class="log" id="log"></div>
+        <form class="composer" id="composer">
+          <textarea id="inputMsg" placeholder="Nhập hành động hoặc lời thoại (dùng {{user}} nếu cần)..." required></textarea>
+          <button class="btn-pill primary" type="submit">Gửi</button>
+        </form>
+      </section>
+    </div>
+
+    <section class="drawer">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>Nhánh công khai gắn với Chương 1 (tối đa 1 tầng)</strong>
+        <span class="play-meta">Không tạo nhánh con của nhánh</span>
+      </div>
+      <div id="branchList">
+        <div class="branch-item"><span><strong>#1</strong> · Rẽ ở lượt 3: Chọn đàm phán thay vì rút kiếm</span><button class="btn-pill" type="button">Đọc nhánh</button></div>
+        <div class="branch-item"><span><strong>#2</strong> · Rẽ ở lượt 3: Rời thành ngay trong đêm</span><button class="btn-pill" type="button">Đọc nhánh</button></div>
+      </div>
+    </section>
+  </main>
+  <footer id="footer"></footer>
+
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="js/firebase.js?v=8"></script>
+  <script src="js/layout.js?v=11"></script>
+  <script>
+    mountLayout();
+    const qs = new URLSearchParams(location.search);
+    const storyId = qs.get('id') || 'demo';
+    const chapterAnchor = Number(qs.get('chap') || 1);
+
+    // Bộ 5 ảnh mẫu (thay bằng URL từ Storage/Firestore của ReadPen)
+    const PACKS = {
+      preset_youth_m: [0,1,2,3,4].map(i => `assets/packs/youth_m_${i}.webp`),
+      preset_cat:     [0,1,2,3,4].map(i => `assets/packs/cat_${i}.webp`),
+      custom:         [0,1,2,3,4].map(i => `assets/packs/custom_${i}.webp`)
+    };
+
+    let packKey = 'preset_youth_m';
+    let exprIdx = 0;
+    let checkpointIdx = 0;
+    let messages = [
+      { role: 'ai', who: 'Nhân vật chính', text: 'Ngọn đèn dầu sắp tắt. {{user}}, ngươi thật sự định mở cánh cửa đó sao?', expr: 0 }
+    ];
+
+    const $ = id => document.getElementById(id);
+    const fmt = t => t.replaceAll('{{user}}', 'Bạn');
+
+    function renderPortrait() {
+      const imgs = PACKS[packKey] || PACKS.preset_youth_m;
+      $('portrait').src = imgs[exprIdx] || imgs[0];
+      document.querySelectorAll('.expr-btn').forEach(b => b.classList.toggle('on', Number(b.dataset.k) === exprIdx));
+    }
+
+    function renderLog() {
+      $('log').innerHTML = messages.map((m, idx) => {
+        const cp = idx === checkpointIdx && idx > 0 ? `<div class="checkpoint">Mốc neo đã chốt tại lượt #${idx}</div>` : '';
+        const cls = m.role === 'user' ? 'user' : 'ai';
+        const who = m.role === 'user' ? 'Bạn' : m.who;
+        return `${cp}<div class="msg-row ${cls}"><div class="msg-who">${who}</div><div>${fmt(m.text)}</div></div>`;
+      }).join('');
+      $('log').scrollTop = $('log').scrollHeight;
+    }
+
+    $('exprBar').onclick = e => {
+      if (!e.target.dataset.k) return;
+      exprIdx = Number(e.target.dataset.k);
+      renderPortrait();
+    };
+    $('packSelect').onchange = e => { packKey = e.target.value; renderPortrait(); };
+
+    $('composer').onsubmit = e => {
+      e.preventDefault();
+      const val = $('inputMsg').value.trim();
+      if (!val) return;
+      messages.push({ role: 'user', text: val });
+      $('inputMsg').value = '';
+      // Placeholder phản hồi AI: gắn vào nhánh hiện tại, giữ biểu cảm theo ngữ cảnh
+      messages.push({ role: 'ai', who: 'Nhân vật chính', text: 'Ta ghi nhận lựa chọn của {{user}}. Mọi thứ bắt đầu rẽ sang một hướng khác.', expr: exprIdx });
+      renderLog();
+    };
+
+    $('btnResetDraft').onclick = () => {
+      // Xóa đoạn thử nghiệm sau mốc neo đã chốt (nếu chưa chốt thì về đầu)
+      messages = messages.slice(0, Math.max(1, checkpointIdx + 1));
+      $('modeBadge').textContent = 'Chế độ: Thử nghiệm';
+      renderLog();
+    };
+
+    $('btnCommit').onclick = () => {
+      checkpointIdx = messages.length - 1;
+      $('modeBadge').textContent = `Chế độ: Đã neo tại lượt #${checkpointIdx}`;
+      renderLog();
+    };
+
+    $('btnPublishBranch').onclick = () => {
+      // Gợi ý nơi nối Firestore: lưu snapshot sang `branches` (chapterAnchor, parentId: null, packKey, messages)
+      alert(`Sẽ chụp snapshot nhánh cấp 1 cho truyện ${storyId} (Chương ${chapterAnchor}) với bộ ảnh ${packKey}.`);
+    };
+
+    $('storyTitle').textContent = `Truyện #${storyId}`;
+    $('storyMeta').innerHTML = `Neo: Chương ${chapterAnchor} · Nhánh cấp 1 · Vai của bạn: <strong>{{user}}</strong>`;
+    $('backStory').href = `truyen.html?id=${encodeURIComponent(storyId)}`;
+    renderPortrait();
+    renderLog();
+  </script>
+</body>
+</html>
