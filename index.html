@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="css/style.css?v=9">
 <style>.more{display:block;margin:18px auto 0;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:999px;padding:10px 22px;font:600 14px 'Be Vietnam Pro',sans-serif}</style></head>
 <body><header id="hd"></header>
-<nav class="tabs" id="tabs" aria-label="Xếp hạng"><button class="tab" data-t="moi">Mới</button><button class="tab" data-t="doc">Đọc nhiều</button><button class="tab" data-t="hoanthanh">Hoàn thành</button><button class="tab" data-t="vinhdanh" hidden>Vinh danh</button></nav>
+<nav class="tabs" id="tabs" aria-label="Xếp hạng"><button class="tab" data-t="doc">Dành cho bạn</button><button class="tab" data-t="vinhdanh" hidden>Vinh danh</button><button class="tab" data-t="moi">Truyện mới</button><button class="tab" data-t="hoanthanh">Top Hoàn thành</button></nav>
 <main class="wrap"><div id="grid" class="grid"></div><div id="more"></div><div id="note" class="msg" style="display:none"></div><div class="upd" id="upd"></div></main>
 <footer id="footer"></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -15,13 +15,13 @@
 <script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=10"></script>
 <script>
 mountLayout();
-const TABS=['moi','doc','hoanthanh','vinhdanh'],cache={},authors={},g=id=>document.getElementById(id);
-let tab=sessionStorage.getItem('rp_tab')||'moi',shown=12,cur=null;
+const PER=24,MAX=48,TABS=['doc','vinhdanh','moi','hoanthanh'],cache={},authors={},g=id=>document.getElementById(id);
+let tab=sessionStorage.getItem('rp_tab')||'doc',shown=PER,cur=null;
 // Dự phòng khi bảng xếp hạng chưa được tính: truy vấn trực tiếp 12 truyện
 const base=()=>db.collection('khotruyen').where('congkhai','==',true);
-const Q={doc:()=>base().orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs),
-moi:()=>base().orderBy('chuongMoiNhatAt','desc').limit(60).get().then(r=>r.docs.filter(d=>(d.data().soChuong||0)<10).slice(0,12)),
-hoanthanh:()=>base().where('trangthai','==','Hoàn thành').orderBy('luotDoc','desc').limit(12).get().then(r=>r.docs)};
+const Q={doc:()=>base().orderBy('luotDoc','desc').limit(MAX).get().then(r=>r.docs),
+moi:()=>base().orderBy('chuongMoiNhatAt','desc').limit(200).get().then(r=>r.docs.filter(d=>(d.data().soChuong||0)<10).slice(0,MAX)),
+hoanthanh:()=>base().where('trangthai','==','Hoàn thành').orderBy('luotDoc','desc').limit(MAX).get().then(r=>r.docs)};
 async function fetchTab(t){
   try{const b=await db.collection('bangxephang').doc(t).get();
     if(b.exists&&(b.data().danhSach||[]).length){const x=b.data();let rows=x.danhSach.map(r=>({id:r.id,tentruyen:r.ten,biatruyen:r.bia||r.biatruyen||'',theloai:r.theLoai,au:r.tacGia,luotDoc:r.luotDoc}));if(t==='moi')rows=await bu(rows);return{at:x.capNhatAt,rows}}}catch(e){console.warn('bangxephang',e)}
@@ -33,7 +33,7 @@ async function fetchTab(t){
 const hm=t=>{if(!t||typeof t.toDate!=='function')return'';const d=t.toDate(),p=n=>String(n).padStart(2,'0');return p(d.getHours())+':'+p(d.getMinutes())+' '+p(d.getDate())+'/'+p(d.getMonth()+1)};
 // Tab Mới: bổ sung truyện vừa đăng mà bảng tính sẵn chưa có (bảng chỉ cập nhật theo đợt)
 async function bu(rows){
-  try{const have=new Set(rows.map(r=>r.id)),q=await base().orderBy('chuongMoiNhatAt','desc').limit(12).get(),add=q.docs.filter(d=>!have.has(d.id)&&(d.data().soChuong||0)<10).map(d=>({id:d.id,...d.data(),_f:1}));
+  try{const have=new Set(rows.map(r=>r.id)),q=await base().orderBy('chuongMoiNhatAt','desc').limit(MAX).get(),add=q.docs.filter(d=>!have.has(d.id)&&(d.data().soChuong||0)<10).map(d=>({id:d.id,...d.data(),_f:1}));
     await Promise.all([...new Set(add.map(s=>s.tacgia_id).filter(Boolean))].filter(i=>!(i in authors)).map(async i=>{try{const a=await db.collection('tacgia').doc(i).get();authors[i]=a.exists?a.data().butdanh:null}catch(e){authors[i]=null}}));
     add.forEach(s=>s.au=authors[s.tacgia_id]);return add.concat(rows)}catch(e){console.warn('bu',e);return rows}
 }
@@ -44,18 +44,18 @@ async function show(){
   paint();
 }
 async function load(t){
-  tab=t;sessionStorage.setItem('rp_tab',t);shown=12;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
+  tab=t;sessionStorage.setItem('rp_tab',t);shown=PER;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('on',b.dataset.t===t));
   const n=g('note');n.style.display='none';
   if(!cache[t]){g('grid').innerHTML='';g('more').innerHTML='';g('upd').textContent='';n.textContent='Đang tải...';n.style.display='block';
     try{cache[t]=await fetchTab(t)}catch(e){console.error(e);n.style.display='block';n.innerHTML='Không tải được. <button class="btn" onclick="load(tab)">Thử lại</button>';return}}
   if(t!==tab)return;cur=cache[t];await show();
 }
 function paint(){
-  const rows=cur.rows.filter(r=>!r._x),n=g('note');
+  const rows=cur.rows.filter(r=>!r._x).slice(0,MAX),n=g('note');
   g('grid').innerHTML=rows.slice(0,shown).map(s=>cardHtml(s,s.au)).join('');
   n.style.display=rows.length?'none':'block';n.textContent='Chưa có truyện nào.';
   g('more').innerHTML=rows.length>shown?'<button class="more" id="mr">Xem thêm</button>':'';
-  const m=g('mr');if(m)m.onclick=()=>{shown=Math.min(100,shown+20);show()};
+  const m=g('mr');if(m)m.onclick=()=>{shown+=PER;show()};
   g('upd').textContent=cur.at?'Cập nhật lúc '+hm(cur.at):'';
 }
 g('tabs').onclick=e=>{if(e.target.dataset.t)load(e.target.dataset.t)};
@@ -63,6 +63,6 @@ document.addEventListener('rp-theme',()=>{});
 let swx=null;document.body.addEventListener('touchstart',e=>swx=e.touches[0].clientX,{passive:true});
 document.body.addEventListener('touchend',e=>{if(swx==null)return;const d=e.changedTouches[0].clientX-swx;swx=null;if(Math.abs(d)<70)return;const vis=TABS.filter(t=>!document.querySelector('.tab[data-t="'+t+'"]').hidden),i=vis.indexOf(tab)+(d<0?1:-1);if(vis[i])load(vis[i])});
 // Tab Vinh danh chỉ hiện khi đã có truyện được vinh danh trong tháng
-fetchTab('vinhdanh').then(r=>{cache.vinhdanh=r;if(r.rows.length)document.querySelector('.tab[data-t="vinhdanh"]').hidden=false;else if(tab==='vinhdanh')load('moi')}).catch(()=>{});
-load(TABS.includes(tab)?tab:'moi');
+fetchTab('vinhdanh').then(r=>{cache.vinhdanh=r;if(r.rows.length)document.querySelector('.tab[data-t="vinhdanh"]').hidden=false;else if(tab==='vinhdanh')load('doc')}).catch(()=>{});
+load(TABS.includes(tab)?tab:'doc');
 </script></body></html>

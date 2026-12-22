@@ -101,7 +101,7 @@ async function loadCh(){
   CH=a.docs.map(d=>({id:d.id,...d.data(),draft:dr[d.id]||null}));
   b.docs.forEach(d=>{if(!CH.some(c=>c.id===d.id))CH.push({id:d.id,tenchuong:d.data().tenchuong,thutu:d.data().thutu||9999,trangthaichuong:'nhap',draft:dr[d.id],only:true,noidung:''})});
   CH.sort((x,y)=>(x.thutu||9999)-(y.thutu||9999));
-  if(CAN){for(const c of CH){if(c.trangthaichuong==='len_lich'&&!c.anBoi&&c.lichxuatban&&c.lichxuatban.toMillis()<=Date.now()&&c.draft){try{const bt=db.batch();bt.update(cref(c.id),{tenchuong:c.draft.tenchuong||c.tenchuong,noidung:asHtml(c.draft.noidung),trangthaichuong:'da_xuat_ban',ngayxuatban:c.lichxuatban});bt.delete(bref(c.id));bt.update(sref(),{chuongMoiNhatAt:c.lichxuatban});await bt.commit();Object.assign(c,{trangthaichuong:'da_xuat_ban',noidung:asHtml(c.draft.noidung),draft:null})}catch(e){console.warn('due',e)}}}
+  if(CAN){for(const c of CH){if(c.trangthaichuong==='len_lich'&&!c.anBoi&&c.lichxuatban&&c.lichxuatban.toMillis()<=Date.now()&&c.draft){try{const bt=db.batch();bt.update(cref(c.id),{tenchuong:c.draft.tenchuong||c.tenchuong,noidung:asHtml(c.draft.noidung),trangthaichuong:'da_xuat_ban',ngayxuatban:SV.serverTimestamp()});bt.delete(bref(c.id));bt.update(sref(),{chuongMoiNhatAt:c.lichxuatban});await bt.commit();Object.assign(c,{trangthaichuong:'da_xuat_ban',noidung:asHtml(c.draft.noidung),draft:null})}catch(e){console.warn('due',e)}}}
     const s=SEL(),n=pubN(),u={};if(s&&s.soChuong!==n)u.soChuong=n;if(s&&n===0&&s.congkhai&&!s.anBoi){u.congkhai=false;toast('Truyện không còn chương nào đã đăng nên tạm ẩn khỏi độc giả.')}
     if(Object.keys(u).length)try{await sref().update(u);Object.assign(s,u)}catch(e){console.warn(e)}}
 }
