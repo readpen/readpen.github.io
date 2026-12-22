@@ -31,3 +31,6 @@ jobs:
           node-version: 20
       - run: npm install --omit=dev --no-audit --no-fund
       - run: node scripts/chay.js
+      - name: Cộng Pen
+        if: ${{ !cancelled() }}
+        run: node scripts/pen.js
