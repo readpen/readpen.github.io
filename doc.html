@@ -3,7 +3,7 @@
 <title>Đọc truyện - ReadPen</title><meta name="theme-color" content="#FDFBF4">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;600;700&family=EB+Garamond:ital,wght@0,700;1,500&family=Noto+Serif:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 <style>
 :root{--rbg:#fff;--rfg:#1a1a1a;--fs:18.5px;--lh:1.9}
 body{display:block;background:var(--rbg);color:var(--rfg)}
@@ -44,7 +44,7 @@ body{display:block;background:var(--rbg);color:var(--rfg)}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script><script src="js/binhluan.js?v=1"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=10"></script><script src="js/vinhdanh.js?v=1"></script><script src="js/binhluan.js?v=1"></script>
 <script>
 const P=new URLSearchParams(location.search),ID=P.get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment,eid=encodeURIComponent(ID||'');
 window.RP_OWN_THEME_COLOR=1;
@@ -97,9 +97,9 @@ function render(x){
   const nb=(first?'':'<button class="pv" aria-label="Chương trước">←</button>')+'<button class="tc" aria-label="Danh sách chương">≡</button>'+(last?'':'<button class="nx" aria-label="Chương sau">→</button>');
   const body=x.anBoi?'<p>Chương này đã bị ẩn.</p>':clean(x.noidung||'')||'<p>Chưa có nội dung chương.</p>';
   app.innerHTML=`<div class="in"><div class="l1">${esc(S.theloai||'')}</div><div class="l2">${esc(S.tentruyen)}</div></div>
-<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">${GLOBE}</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><button class="cmb" id="cm1" aria-label="Bình luận" title="Bình luận" style="gap:4px">${RPCmt.icon('bub')}<span id="cmn1"></span></button><div class="pop" id="ap"></div><div class="pop lgm" id="lgp" translate="no">${langMenuHtml()}</div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
+<div class="bar"><div class="in"><div class="l3"><a class="k" href="${home}" aria-label="Về trang giới thiệu truyện" title="Về trang giới thiệu">←</a><b title="Bấm để xem đầy đủ tên chương">${esc(title)}</b></div><div class="tb">${nb}<button class="aa" aria-label="Tùy chỉnh hiển thị">Aa</button><button class="lg" aria-label="Ngôn ngữ" aria-haspopup="true" title="Ngôn ngữ">${GLOBE}</button><button class="ls" aria-label="Nghe truyện" title="Nghe truyện (chỉ trên điện thoại)">🎧</button><span class="vd-slot" data-sid="${esc(ID)}" data-author="${esc(S.tacgia_id||'')}"></span><button class="cmb" id="cm1" aria-label="Bình luận" title="Bình luận" style="gap:4px">${RPCmt.icon('bub')}<span id="cmn1"></span></button><div class="pop" id="ap"></div><div class="pop lgm" id="lgp" translate="no">${langMenuHtml()}</div></div><div class="tts" id="tts"><button id="tp" aria-label="Phát hoặc tạm dừng">▶</button><button id="ts" aria-label="Dừng">■</button><button id="tr" aria-label="Tốc độ đọc">1x</button></div></div></div>
 <div class="in"><div class="ct" id="ct">${body}</div><div class="n2"><div class="tb2">${nb}</div>${last?'':`<a class="k" href="${home}">Tác phẩm</a>`}</div>
-<div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><button id="cm2" aria-label="Bình luận" title="Bình luận" style="gap:4px">${RPCmt.icon('bub')}<span id="cmn2"></span></button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
+<div class="act2"><button id="lk">♡ Yêu thích</button><button id="sh">↗ Chia sẻ</button><span class="vd-slot" data-sid="${esc(ID)}" data-author="${esc(S.tacgia_id||'')}"></span><button id="cm2" aria-label="Bình luận" title="Bình luận" style="gap:4px">${RPCmt.icon('bub')}<span id="cmn2"></span></button><button id="dt" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;right:auto"><button id="rp" style="padding:10px 16px;width:100%;text-align:left">⚑ Báo cáo</button></div></div>
 ${last?`<div class="end">Bạn đã đọc hết truyện này. Quay về trang giới thiệu để xem truyện khác nhé.<br><a class="k" href="${home}">Về trang giới thiệu</a></div>`:''}</div>`;
   document.querySelector('.l3 b').onclick=ev=>ev.currentTarget.classList.toggle('full');
   document.querySelectorAll('.pv').forEach(b=>b.onclick=()=>openCh(LIST[i-1].id,true));
