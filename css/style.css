@@ -72,3 +72,4 @@ html,body{max-width:100%}body{overflow-x:hidden}main{min-width:0}
 /* Nhãn lượt đọc trên bìa */
 .cover-box{position:relative}
 .views{position:absolute;top:5px;right:5px;z-index:2;padding:2px 7px;border-radius:999px;background:rgba(0,0,0,.65);color:#fff;font:600 11px/1.6 'Be Vietnam Pro',sans-serif;pointer-events:none}
+.views.pens{top:auto;right:auto;bottom:5px;left:5px;background:#E9B35F;color:#0A3560}
