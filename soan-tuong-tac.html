@@ -24,6 +24,7 @@ img.av{object-fit:cover}.slot{flex:1;text-align:center;font-size:11px;cursor:poi
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
+<div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
 <h1>Studio tương tác</h1>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
@@ -43,7 +44,7 @@ img.av{object-fit:cover}.slot{flex:1;text-align:center;font-size:11px;cursor:poi
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=11"></script>
 <script>
-mountLayout({noSearch:true});
+mountLayout({lite:true});
 (()=>{
 const $=i=>document.getElementById(i);
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
