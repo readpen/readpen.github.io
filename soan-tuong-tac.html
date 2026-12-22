@@ -20,6 +20,7 @@
 img.av{object-fit:cover}.slot{flex:1;text-align:center;font-size:11px;cursor:pointer}.slot .av{margin:auto;width:48px;height:48px}
 .say{font:16px/1.6 'Noto Serif',serif;border:1px solid var(--line,#ddd);border-radius:14px;padding:8px 12px}
 @media(max-width:768px){#st{grid-template-columns:1fr}}
+.av{flex:none}#st #nvs input{flex:1;min-width:0}#st #nvs select{width:105px;flex:none}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
@@ -61,7 +62,7 @@ const opts=(a,v)=>a.map(([k,t])=>`<option value="${h(k)}"${k===v?' selected':''}
 const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&&n.anh&&(n.anh[st]||n.anh.thuong);if(u)return `<img class="av" src="${h(u)}" alt="${h(ai+' '+ST[st][0])}">`;return `<span class="av" style="background:${n?BO[n.bo][1]:'#8883'}">${n?ST[st][1]:ai==='Bạn'?'🧑':'📖'}</span>`};
 function draw(){
  $('ten').value=d.ten;$('bc').value=d.boiCanh;
- $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
+ $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:`<div class="row"><button class="b" data-a="own" data-i="${i}">Tải ảnh riêng</button></div>`}`).join('');
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
  $('canh').innerHTML=d.canh.map((c,i)=>`<section class="box"><div class="row"><b style="flex:1">Cảnh ${h(c.id)}</b>${d.canh.length>1?`<button class="b" data-a="delc" data-i="${i}">Xóa cảnh</button>`:''}</div>
  ${c.tin.map((t,j)=>`<div class="line">${face(t.ai,t.st)}<div><div class="row" style="margin:0"><select data-k="ai" data-i="${i}" data-j="${j}">${opts(who,t.ai)}</select>${d.nv.some(n=>n.ten===t.ai)?`<select data-k="st" data-i="${i}" data-j="${j}">${opts(sts,t.st)}</select>`:''}<button class="b" data-a="delt" data-i="${i}" data-j="${j}" aria-label="Xóa tin">✕</button></div><div class="row"><textarea rows="2" data-k="nd" data-i="${i}" data-j="${j}" placeholder="Nội dung">${h(t.nd)}</textarea></div></div></div>`).join('')}
@@ -135,6 +136,7 @@ async function open_(v){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i,j}=b.dataset;
  if(a==='save')return save();if(a==='play')return play(d.canh[0].id,1);
  if(a==='addnv'){let n=d.nv.length+1;while(d.nv.some(x=>x.ten==='Nhân vật '+n))n++;d.nv.push({ten:'Nhân vật '+n,bo:Object.keys(BO)[d.nv.length%6]})}
+ if(a==='own')d.nv[i].bo='rieng';
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}
  if(a==='copy'){const t=`Viết truyện tương tác tiếng Việt. Tên: ${d.ten}. Bối cảnh: ${d.boiCanh}. Nhân vật: ${d.nv.map(n=>n.ten).join(', ')}.\nChỉ trả về đúng định dạng: mỗi cảnh mở bằng "## c1"; lời thoại "Tên (vui): câu" với sắc thái bình thường, vui, buồn, giận, ngạc nhiên; dẫn truyện "Lời kể: ..."; người chơi "Bạn: ..."; lựa chọn "> Nội dung -> c2". Cảnh không có lựa chọn là kết thúc.`;return navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt.'),()=>say('Trình duyệt không cho chép.'))}
  if(a==='addc')d.canh.push({id:newId(),tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]});
