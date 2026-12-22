@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>ReadPen - Truyện chat</title>
+<style>
+body{margin:0;background:#f5efe6;color:#1a1a1a;font:16px/1.55 'Be Vietnam Pro',system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:16px}h1{color:#0A3560;font-size:22px}
+textarea{width:100%;box-sizing:border-box;font:13px/1.4 monospace;padding:10px;border-radius:12px;border:1px solid #ccc}
+button{font:600 14px inherit;font-family:inherit;border:0;border-radius:999px;padding:11px 18px;margin:4px 4px 4px 0;background:#0A3560;color:#fff;cursor:pointer}
+.phu{background:#E9B35F;color:#0A3560}
+.tin{max-width:82%;margin:8px 0;padding:9px 14px;border-radius:18px;background:#fff;width:fit-content;white-space:pre-wrap}
+.tin b{display:block;font-size:12px;color:#8a5a12}
+.ban{margin-left:auto;background:#0A3560;color:#fff}
+.dan{margin:12px auto;background:none;text-align:center;font-style:italic;color:#666}
+#chiso{position:sticky;top:0;background:#f5efe6;padding:8px 0;font-size:13px;color:#0A3560}
+#nut{padding:8px 0 60px}#loi{color:#a11}
+</style></head><body><main>
+<section id="nhap">
+<h1>Truyện chat</h1>
+<p>1. Chép prompt, dán sang Gemini hoặc ChatGPT kèm nội dung truyện.<br>2. Dán kịch bản nhận được vào ô dưới rồi bấm Chơi.</p>
+<button class="phu" id="chep">Chép prompt</button>
+<textarea id="kb" rows="12" aria-label="Kịch bản"></textarea>
+<button id="choi">Chơi</button><p id="loi" role="alert"></p>
+</section>
+<section id="san" hidden><div id="chiso"></div><div id="log" aria-live="polite"></div><div id="nut"></div></section>
+</main>
+<script>
+const g=id=>document.getElementById(id), KHOA='rp_tc_md';
+const PROMPT=`Viết một truyện chat có ngã rẽ bằng tiếng Việt từ nội dung tôi dán bên dưới. Chỉ trả về kịch bản trong một khối mã, không giải thích, đúng mẫu:
+# Tên truyện
+Chỉ số: Hảo cảm 5
+## c1
+Lời kể: lời dẫn
+Tên nhân vật: lời nói
+Bạn: lời người chơi
+> Lựa chọn thứ nhất -> c2 (Hảo cảm +1)
+> Lựa chọn thứ hai -> c3
+## c2
+Lời kể: đoạn kết
+Yêu cầu: 8 đến 12 cảnh, mỗi cảnh 5 đến 10 tin, mỗi tin một dòng, mỗi ngã rẽ 2 đến 3 lựa chọn, ít nhất 3 kết thúc (cảnh không có dòng ">"). Hành động và miêu tả viết bằng "Lời kể". Lựa chọn phải dẫn tới diễn biến khác nhau. Mọi cảnh được dẫn tới phải có thật.
+
+Nội dung truyện:
+`;
+g('kb').value=`# Lọ mực biết viết
+Chỉ số: Tò mò 0
+## c1
+Lời kể: Bạn tỉnh dậy trong một tiệm sách cũ.
+Lọ mực: Cuối cùng cũng có người chịu dậy.
+Bạn: Ai vừa nói đấy?
+> Mở nắp lọ mực -> c2 (Tò mò +1)
+> Đi ra cửa -> c3
+## c2
+Lời kể: Mực tràn ra thành một dòng chữ: "Viết tiếp đi."
+## c3
+Lời kể: Cửa mở ra một trang giấy trắng vô tận. Tiệm sách đã biến mất.`;
+let S,cs,id,i,duong,nguon;
+
+// Đổi markdown thành dữ liệu cảnh
+function doc(chu){
+  const d={ten:'',chiSo:Object.create(null),batDau:'',canh:Object.create(null)};let c,m;
+  chu.split('\n').forEach((dong,n)=>{
+    const t=dong.trim().replaceAll('**','');
+    const sai=ly=>{throw new Error('Dòng '+(n+1)+': '+ly)};
+    if(!t||t.startsWith('```')||t==='---')return;
+    if(m=t.match(/^##\s*(\S+)/)){if(d.canh[m[1]])sai('trùng cảnh '+m[1]);c=d.canh[m[1]]={tin:[],chon:[]};d.batDau||=m[1]}
+    else if(t.startsWith('# '))d.ten=t.slice(2);
+    else if(!c){if(m=t.match(/^Chỉ số:(.*)/i))for(const x of m[1].split(',')){const y=x.trim().match(/^(.+?)\s+(-?\d+)$/);if(y)d.chiSo[y[1]]=+y[2]}}
+    else if(t.startsWith('>')){
+      m=t.match(/^>\s*(.+?)\s*(?:->|→)\s*([^\s(]+)\s*(?:\((.*)\))?$/)||sai('lựa chọn phải có dạng "> Chữ -> c2"');
+      const doi=Object.create(null);for(const x of (m[3]||'').split(',')){const y=x.trim().match(/^(.+?)\s*([+-]\d+)$/);if(y)doi[y[1]]=+y[2]}
+      c.chon.push({chu:m[1],den:m[2],doi});
+    }else{
+      m=t.match(/^([^:]{1,30}):\s*(.+)$/);
+      c.tin.push(!m?['',t]:[m[1]==='Lời kể'?'':m[1],m[2]]);
+    }
+  });
+  if(!d.batDau)throw new Error('Không thấy cảnh nào. Mỗi cảnh bắt đầu bằng "## c1".');
+  for(const [k,x] of Object.entries(d.canh)){
+    if(!x.tin.length)throw new Error('Cảnh '+k+' chưa có tin nào.');
+    for(const l of x.chon)if(!d.canh[l.den])throw new Error('Cảnh '+k+' dẫn đến cảnh không có: '+l.den);
+  }
+  return d;
+}
+function them(ten,loi){
+  const p=document.createElement('div');p.className='tin'+(ten==='Bạn'?' ban':ten?'':' dan');
+  if(ten&&ten!=='Bạn'){const b=document.createElement('b');b.textContent=ten;p.append(b)}
+  p.append(String(loi));g('log').append(p);p.scrollIntoView({block:'nearest'});
+}
+function nut(chu,lam){const b=document.createElement('button');b.textContent=chu;b.onclick=lam;g('nut').append(b)}
+function chiso(){g('chiso').textContent=Object.entries(cs).map(([k,v])=>k+': '+v).join(' · ')}
+function luu(){try{localStorage.setItem(KHOA,JSON.stringify({nguon,duong}))}catch{}}
+function buoc(){
+  const c=S.canh[id];g('nut').textContent='';
+  if(i<c.tin.length){nut('Tiếp',()=>{them(...c.tin[i++]);buoc()})}
+  else if(c.chon.length){c.chon.forEach((x,n)=>nut(x.chu,()=>{duong.push(n);them('Bạn',x.chu);sang(x);luu();buoc()}))}
+  else them('','— Hết —');
+  if(duong.length||i){nut('Chơi lại',()=>mo(S,[]));}
+  nut('Đổi truyện',()=>{g('san').hidden=true;g('nhap').hidden=false});
+}
+function sang(x){for(const [k,v] of Object.entries(x.doi||{}))cs[k]=(Number(cs[k])||0)+(Number(v)||0);id=x.den;i=0;chiso()}
+// Mở truyện và đi lại các lựa chọn đã lưu
+function mo(d,daChon){
+  S=d;cs={...d.chiSo};id=d.batDau;i=0;duong=[];g('log').textContent='';chiso();
+  for(const n of daChon){const c=S.canh[id],x=c.chon[n];if(!x)break;c.tin.forEach(t=>them(...t));them('Bạn',x.chu);duong.push(n);sang(x)}
+  g('nhap').hidden=true;g('san').hidden=false;luu();buoc();
+}
+g('choi').onclick=()=>{g('loi').textContent='';try{nguon=g('kb').value;mo(doc(nguon),[])}catch(e){g('loi').textContent=e.message}};
+g('chep').onclick=async()=>{try{await navigator.clipboard.writeText(PROMPT);g('chep').textContent='Đã chép'}catch{g('kb').value=PROMPT;g('kb').select()}};
+try{const c=JSON.parse(localStorage.getItem(KHOA));if(c){nguon=c.nguon;g('kb').value=nguon;mo(doc(nguon),c.duong)}}catch{}
+</script></body></html>
