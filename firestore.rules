@@ -467,7 +467,7 @@ service cloud.firestore {
     // caidat/pen    = quy định Pen (chủ web sửa, admin không được).
     match /caidat/{id} {
       allow read: if true;
-      allow write: if isChuWeb();
+      allow write: if isChuWeb() || (id == 'tuongtac' && isStaff());
     }
 
     // ================= NHẬT KÝ LÀM VIỆC CỦA ADMIN =================
@@ -607,31 +607,88 @@ service cloud.firestore {
     }
 
     // ================= TRUYỆN TƯƠNG TÁC =================
+    function ttCfg(k, macDinh) {
+      let p = /databases/$(database)/documents/caidat/tuongtac;
+      return exists(p) ? get(p).data.get(k, macDinh) : macDinh;
+    }
+    function ymd(t) {
+      let v = t + duration.value(7, 'h');
+      return string(v.year() * 10000 + v.month() * 100 + v.day());
+    }
+
     match /tuongtac/{id} {
+      function moi() { return request.resource.data; }
+      function khung() { return moi().get('truyenId', '') == ''; }
       // chỉ được gắn với truyện chữ của chính mình
-      function ttLink() {
-        return request.resource.data.get('truyenId', '') == ''
-          || storyData(request.resource.data.truyenId).tacgia_id == request.auth.uid;
+      function ttLink() { return khung() || storyData(moi().truyenId).tacgia_id == request.auth.uid; }
+      // phiên gắn chương: id = <truyen>_<chuong>_<số phiên>
+      function slotOk() {
+        return khung() || (moi().get('chuongId', '') != ''
+          && id == moi().truyenId + '_' + moi().chuongId + '_' + id.split('_')[2]
+          && int(id.split('_')[2]) >= 1 && int(id.split('_')[2]) <= ttCfg('soPhien', 10));
       }
+      // truyện khung: đã ghi tên vào sổ đăng của ngày đó
+      function coSuat(ngay) {
+        return moi().ngayDang == ngay
+          && getAfter(/databases/$(database)/documents/tt_ngay/$(request.auth.uid + '_' + ngay)).data.ids.hasAny([id]);
+      }
+      // gắn chương: sổ "phiên đang đăng" của chương phải trỏ vào phiên này
+      function dangChuong() {
+        return getAfter(/databases/$(database)/documents/tt_dang/$(moi().truyenId + '_' + moi().chuongId)).data.id == id;
+      }
+      function henOk(daDang, lichCu) {
+        return !khung() || daDang || moi().get('lichAt', null) == null || moi().get('lichAt', null) == lichCu
+          || coSuat(ymd(moi().lichAt));
+      }
+
       allow read: if resource.data.congkhai == true
         || (signedIn() && (resource.data.tacgia_id == request.auth.uid || isStaff()));
       allow create: if notBlocked() && myProfile().vaitro != 'admin'
-        && request.resource.data.tacgia_id == request.auth.uid
-        && request.resource.data.get('anBoi', false) == false
-        && ttLink();
-      // chủ truyện sửa/đăng (không tự gỡ lệnh ẩn); quản trị chỉ được gỡ
+        && moi().tacgia_id == request.auth.uid
+        && moi().get('anBoi', false) == false
+        && ttLink() && slotOk()
+        && moi().get('daDang', false) == (moi().congkhai == true)
+        && (moi().congkhai == false || (khung() ? coSuat(ymd(request.time)) : dangChuong()))
+        && henOk(false, null);
+      // chủ truyện sửa/đăng (không tự gỡ lệnh ẩn, không đổi truyện/chương); quản trị chỉ được gỡ
       allow update: if (notBlocked()
           && resource.data.tacgia_id == request.auth.uid
-          && request.resource.data.tacgia_id == resource.data.tacgia_id
-          && (request.resource.data.get('truyenId', '') == resource.data.get('truyenId', '') || ttLink())
-          && request.resource.data.get('anBoi', false) == resource.data.get('anBoi', false)
-          && !(resource.data.get('anBoi', false) == true && request.resource.data.congkhai == true))
+          && moi().tacgia_id == resource.data.tacgia_id
+          && moi().get('truyenId', '') == resource.data.get('truyenId', '')
+          && (resource.data.get('chuongId', '') == '' || moi().get('chuongId', '') == resource.data.chuongId)
+          && moi().get('anBoi', false) == resource.data.get('anBoi', false)
+          && !(resource.data.get('anBoi', false) == true && moi().congkhai == true)
+          && (moi().get('daDang', false) == resource.data.get('daDang', false) || moi().congkhai == true)
+          && (moi().congkhai == false || resource.data.congkhai == true
+              || (khung() ? (resource.data.get('daDang', false) || coSuat(ymd(request.time))) : dangChuong()))
+          && henOk(resource.data.get('daDang', false), resource.data.get('lichAt', null)))
         || (isStaff()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congkhai', 'anBoi'])
-          && request.resource.data.congkhai == false
-          && request.resource.data.anBoi == true);
+          && moi().diff(resource.data).affectedKeys().hasOnly(['congkhai', 'anBoi'])
+          && moi().congkhai == false
+          && moi().anBoi == true);
       allow delete: if signedIn()
         && (resource.data.tacgia_id == request.auth.uid || isChuWeb());
+    }
+
+    // Sổ đăng truyện khung theo ngày: chỉ thêm, không quá giới hạn
+    match /tt_ngay/{k} {
+      allow read: if signedIn() && k.split('_')[0] == request.auth.uid;
+      allow create, update: if signedIn() && k.split('_')[0] == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ids'])
+        && request.resource.data.ids.size() <= ttCfg('soKhungNgay', 5)
+        && (resource == null || request.resource.data.ids.hasAll(resource.data.ids));
+    }
+
+    // Phiên đang đăng của mỗi chương: đổi sang phiên khác thì phiên cũ phải gỡ cùng lô
+    match /tt_dang/{k} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && k == request.resource.data.truyenId + '_' + request.resource.data.chuongId
+        && storyData(request.resource.data.truyenId).tacgia_id == request.auth.uid
+        && exists(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId)/chuong/$(request.resource.data.chuongId))
+        && (resource == null || resource.data.id == request.resource.data.id
+          || !existsAfter(/databases/$(database)/documents/tuongtac/$(resource.data.id))
+          || getAfter(/databases/$(database)/documents/tuongtac/$(resource.data.id)).data.congkhai == false);
     }
 
     // ================= INK: số dư chỉ chủ web (và máy chủ) ghi =================
