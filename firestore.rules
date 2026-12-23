@@ -606,6 +606,40 @@ service cloud.firestore {
       allow read: if signedIn() && resource.data.uid == request.auth.uid;
     }
 
+    // ================= TRUYỆN TƯƠNG TÁC =================
+    match /tuongtac/{id} {
+      // chỉ được gắn với truyện chữ của chính mình
+      function ttLink() {
+        return request.resource.data.get('truyenId', '') == ''
+          || storyData(request.resource.data.truyenId).tacgia_id == request.auth.uid;
+      }
+      allow read: if resource.data.congkhai == true
+        || (signedIn() && (resource.data.tacgia_id == request.auth.uid || isStaff()));
+      allow create: if notBlocked() && myProfile().vaitro != 'admin'
+        && request.resource.data.tacgia_id == request.auth.uid
+        && request.resource.data.get('anBoi', false) == false
+        && ttLink();
+      // chủ truyện sửa/đăng (không tự gỡ lệnh ẩn); quản trị chỉ được gỡ
+      allow update: if (notBlocked()
+          && resource.data.tacgia_id == request.auth.uid
+          && request.resource.data.tacgia_id == resource.data.tacgia_id
+          && (request.resource.data.get('truyenId', '') == resource.data.get('truyenId', '') || ttLink())
+          && request.resource.data.get('anBoi', false) == resource.data.get('anBoi', false)
+          && !(resource.data.get('anBoi', false) == true && request.resource.data.congkhai == true))
+        || (isStaff()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['congkhai', 'anBoi'])
+          && request.resource.data.congkhai == false
+          && request.resource.data.anBoi == true);
+      allow delete: if signedIn()
+        && (resource.data.tacgia_id == request.auth.uid || isChuWeb());
+    }
+
+    // ================= INK: số dư chỉ chủ web (và máy chủ) ghi =================
+    match /ink/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isChuWeb());
+      allow write: if isChuWeb();
+    }
+
     // Mọi collection khác (admins, readerSettings, ...) mặc định bị khóa.
   }
 }
