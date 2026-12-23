@@ -26,12 +26,13 @@
 <script>
 mountLayout();
 (()=>{
-const pg=document.getElementById('pg'),id=new URLSearchParams(location.search).get('id'),col=db.collection('tuongtac');
+const pg=document.getElementById('pg'),params=new URLSearchParams(location.search),truyen=params.get('truyen'),col=db.collection('tuongtac');
+let id=params.get('id');
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ST={thuong:'🙂',vui:'😄',buon:'😢',gian:'😠',ngac:'😮'};
 const BO={nu1:'#f4c9d6',nu2:'#d9c9f4',nu3:'#f8dfb0',nam1:'#bfd8f2',nam2:'#c6e6cf',nam3:'#d6d3cc'};
 let d,way,k,staff=false,ME=null,PROFILE=null;
-const KEY='rp_tt_'+id;
+let KEY='rp_tt_'+id;
 const line=t=>{
  if(t.ai==='Lời kể')return `<div class="tale">${h(t.nd)}</div>`;
  const n=(d.nv||[]).find(x=>x.ten===t.ai),u=n&&n.bo==='rieng'&&n.anh&&(n.anh[t.st]||n.anh.thuong);
@@ -57,6 +58,12 @@ pg.onclick=async e=>{
 };
 async function start(){
  try{
+  // Hỗ trợ cả liên kết ?id=... và ?truyen=...; giữ nguyên luồng chơi hiện có.
+  if(!id&&truyen){
+   const q=await col.where('truyenId','==',truyen).where('congkhai','==',true).limit(1).get();
+   if(q.empty)throw 0;
+   id=q.docs[0].id;KEY='rp_tt_'+id;
+  }
   if(!id){const q=await col.where('congkhai','==',true).limit(24).get();
    pg.innerHTML='<h1>Truyện tương tác</h1><a class="b g" href="soan-tuong-tac.html">Studio tương tác</a>'+(q.docs.map(x=>`<a class="it" href="?id=${x.id}"><b>${h(x.data().ten)}</b><br>${h((x.data().boiCanh||'').slice(0,120))}</a>`).join('')||'<p>Chưa có truyện nào. Hãy đăng truyện đầu tiên.</p>');return}
   const s=await col.doc(id).get();d=s.data();
