@@ -158,29 +158,61 @@ V.ad=async()=>{
   A.dn=u=>{if(confirm('Hạ '+(u.butdanh||'')+' xuống tác giả?'))set(u.id,'tac_gia')};
   g('go').onclick=async()=>{const v=g('q').value.trim().replace(/^@/,'');if(!v)return;const r=await db.collection('tacgia').where('username','==',v).limit(1).get();if(r.empty)return toast('Không tìm thấy @'+v);const d=r.docs[0];if(d.id===ME.uid)return;if(confirm('Thêm '+(d.data().butdanh||v)+' làm admin?'))set(d.id,'admin')};
 };
+const timNguoi=async v=>{const u=v.trim().replace(/^@/,'');if(!u)return null;const q=await db.collection('tacgia').where('username','==',u).limit(1).get();return q.empty?null:{u,uid:q.docs[0].id,ten:q.docs[0].data().butdanh||u}};
 V.pen=async()=>{
   const ref=db.collection('caidat').doc('pen'),d=await ref.get(),c=d.exists?d.data():{};
   const F=[['penDocMoiChuong','Pen thưởng đọc mỗi chương hợp lệ',1],['penDangChuong','Pen thưởng mỗi chương được đăng (giai đoạn đầu 10, về sau có thể giảm)',10],['penToiDaNgay','Tổng Pen tối đa nhận mỗi ngày (đọc và đăng chương cộng lại)',25],['vinhDanhToiThieu','Mỗi lần vinh danh: tối thiểu (Pen)',1],['vinhDanhToiDa','Mỗi lần vinh danh: tối đa (Pen)',25]];
   body.innerHTML='<div class="r fm">'+F.map(f=>`<label>${f[1]}</label><input type="number" min="0" id="p_${f[0]}" value="${c[f[0]]!==undefined?c[f[0]]:f[2]}">`).join('')+`<label>Mức vinh danh nhanh (cách nhau bằng dấu phẩy)</label><input id="p_muc" value="${(c.vinhDanhMuc||[5,10,25]).join(',')}"><br><button class="btn" id="sv">Lưu</button></div>`;
   g('sv').onclick=async()=>{const o={};F.forEach(f=>o[f[0]]=+g('p_'+f[0]).value||0);o.vinhDanhMuc=g('p_muc').value.split(',').map(x=>+x.trim()).filter(x=>x>0);try{await ref.set(o);toast('Đã lưu.')}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}};
+  body.insertAdjacentHTML('beforeend','<div class="r fm"><label>Cộng trừ Pen cho @username (số âm để trừ)</label><input id="pa_u" placeholder="@username"><input type="number" step="1" id="pa_n" placeholder="Số Pen"><input id="pa_l" maxlength="200" placeholder="Lý do (người dùng đọc được, ít nhất 5 ký tự)"><button class="btn" id="pa_ok">Ghi Pen</button></div>');
+  let ma=db.collection('nhatky').doc().id;
+  g('pa_ok').onclick=async()=>{const n=Number(g('pa_n').value),ly=g('pa_l').value.trim(),btn=g('pa_ok');
+    if(!Number.isInteger(n)||!n||ly.length<5)return alert('Nhập số Pen nguyên khác 0 và lý do từ 5 ký tự.');
+    btn.disabled=true;
+    try{const a=await timNguoi(g('pa_u').value);if(!a)return alert('Không tìm thấy tài khoản.');
+      if(!confirm((n>0?'Cộng ':'Trừ ')+Math.abs(n)+' Pen cho '+a.ten+' (@'+a.u+')?'))return;
+      const u=db.collection('tacgia').doc(a.uid),tong=u.collection('pen').doc('tong'),gd=u.collection('pen_dieuchinh').doc(ma);
+      await db.runTransaction(async t=>{
+        if((await t.get(gd)).exists)throw new Error('Khoản này đã được ghi rồi.');
+        const s=await t.get(tong),x=s.data()||{},kiem=(x.kiemDuoc||0)+n,dot=x.daDot||0;
+        if(kiem<dot)throw new Error('Tài khoản chỉ còn '+((x.kiemDuoc||0)-dot)+' Pen.');
+        t.set(tong,{kiemDuoc:kiem,daDot:dot,gdCuoi:ma},{merge:true});
+        t.set(gd,{n,sau:kiem-dot,lyDo:ly,taoBoi:ME.uid,taoAt:SV.serverTimestamp()});
+        addLog(t,{h:'cong_pen',d:{loai:'tacgia',uid:a.uid},n:a.ten,r:n+' Pen: '+ly});
+      });
+      ma=db.collection('nhatky').doc().id;g('pa_n').value='';g('pa_l').value='';alert('Đã ghi.');
+    }catch(e){alert('Chưa ghi được: '+(e.message||e.code))}finally{btn.disabled=false}};
 };
 V.ink=async()=>{
   const ref=db.collection('caidat').doc('ink'),c=(await ref.get()).data()||{};
   const F=[['mienPhiNgay','Lượt miễn phí mỗi tài khoản mỗi ngày',2],['mienPhiWeb','Trần lượt miễn phí cả web mỗi ngày',100],['giaKichBan','Ink cho 1 lần tạo kịch bản',50],['giaCanonChuong','Ink tóm tắt canon 1 chương',10],['inkMoiUSD','Số Ink đổi được 1 USD',1000]];
   const chk=(k,t,v)=>`<label><input type="checkbox" id="k_${k}" ${v?'checked':''}> ${t}</label>`;
   body.innerHTML='<div class="r fm">'+F.map(f=>`<label>${f[1]}</label><input type="number" min="0" id="k_${f[0]}" value="${Number(c[f[0]]??f[2])}">`).join('')+chk('batMienPhi','Hiện mục miễn phí',c.batMienPhi!==false)+chk('batInk','Hiện mục dùng Ink',c.batInk===true)+'<button class="btn" id="ksv">Lưu</button></div>'
-    +'<div class="r fm"><label>Cộng Ink cho @username (số âm để trừ)</label><input id="k_u" placeholder="@username"><input type="number" id="k_n" placeholder="Số Ink"><input id="k_l" maxlength="500" placeholder="Lý do (ít nhất 5 ký tự)"><button class="btn" id="kadd">Cộng Ink</button></div>';
+    +'<div class="r fm"><label>Ghi Ink cho @username</label><input id="k_u" placeholder="@username"><select id="k_loai"><option value="tang">Tặng</option><option value="nap">Nạp (khách đã trả tiền)</option><option value="dieuchinh">Điều chỉnh (số âm để trừ)</option></select><select id="k_vi" hidden><option value="tang">Ink tặng</option><option value="mua">Ink mua</option></select><input type="number" step="1" id="k_n" placeholder="Số Ink"><input id="k_tc" maxlength="60" placeholder="Mã tham chiếu ngân hàng" hidden><input id="k_l" maxlength="200" placeholder="Lý do (người dùng đọc được, ít nhất 5 ký tự)"><button class="btn" id="kadd">Ghi Ink</button></div>';
   g('ksv').onclick=async()=>{const o={batMienPhi:g('k_batMienPhi').checked,batInk:g('k_batInk').checked};F.forEach(f=>o[f[0]]=Math.max(0,Math.round(+g('k_'+f[0]).value||0)));
     try{await ref.set(o);alert('Đã lưu.')}catch(e){alert('Chưa lưu được: '+e.message)}};
-  g('kadd').onclick=async()=>{const u=g('k_u').value.trim().replace(/^@/,''),n=Math.round(+g('k_n').value),ly=g('k_l').value.trim(),btn=g('kadd');
-    if(!u||!n||ly.length<5)return alert('Nhập đủ username, số Ink và lý do.');
+  g('k_loai').onchange=()=>{const l=g('k_loai').value;g('k_vi').hidden=l!=='dieuchinh';g('k_tc').hidden=l!=='nap'};
+  let ma=db.collection('nhatky').doc().id;
+  g('kadd').onclick=async()=>{const loai=g('k_loai').value,n=Number(g('k_n').value),ly=g('k_l').value.trim(),tc=g('k_tc').value.trim().toUpperCase().replace(/[^A-Z0-9_-]/g,''),btn=g('kadd');
+    if(!Number.isInteger(n)||!n||ly.length<5)return alert('Nhập số Ink nguyên khác 0 và lý do từ 5 ký tự.');
+    if(loai!=='dieuchinh'&&n<0)return alert('Muốn trừ Ink, hãy chọn Điều chỉnh.');
+    if(loai==='nap'&&tc.length<4)return alert('Nhập mã tham chiếu ngân hàng.');
+    const vi=loai==='nap'?'mua':loai==='tang'?'tang':g('k_vi').value;
     btn.disabled=true;
-    try{const q=await db.collection('tacgia').where('username','==',u).limit(1).get();if(q.empty)return alert('Không tìm thấy tài khoản.');
-      const a=q.docs[0],ten=a.data().butdanh||u;if(!confirm((n>0?'Cộng ':'Trừ ')+Math.abs(n)+' Ink cho '+ten+' (@'+u+')?'))return;
-      const FV=firebase.firestore.FieldValue,bt=db.batch();
-      bt.set(db.collection('ink').doc(a.id),{soDu:FV.increment(n),capNhatAt:FV.serverTimestamp()},{merge:true});
-      bt.set(db.collection('nhatky').doc(),{adminUid:ME.uid,adminTen:PROFILE?.butdanh||'Chủ web',hanhDong:'cong_ink',doiTuong:{loai:'tacgia',uid:a.id},tenDoiTuong:ten,lyDo:(n+' Ink: '+ly).slice(0,500),taoAt:FV.serverTimestamp(),daKhoiPhuc:false});
-      await bt.commit();g('k_n').value='';alert('Đã ghi.')
-    }catch(e){alert('Chưa ghi được: '+e.message)}finally{btn.disabled=false}};
+    try{const a=await timNguoi(g('k_u').value);if(!a)return alert('Không tìm thấy tài khoản.');
+      if(!confirm((n>0?'Cộng ':'Trừ ')+Math.abs(n)+' Ink '+(vi==='mua'?'mua':'tặng')+' cho '+a.ten+' (@'+a.u+')?'))return;
+      const vid=db.collection('ink').doc(a.uid),id=loai==='nap'?'nap_'+tc:ma,gd=vid.collection('giaodich').doc(id),tcRef=loai==='nap'?db.collection('inkthamchieu').doc(tc):null;
+      await db.runTransaction(async t=>{
+        if((await t.get(gd)).exists||(tcRef&&(await t.get(tcRef)).exists))throw new Error('Khoản này đã được ghi rồi.');
+        const x=(await t.get(vid)).data()||{},tang=vi==='tang'?n:0,mua=vi==='mua'?n:0;
+        const sauTang=(x.inkTang??x.soDu??0)+tang,sauMua=(x.inkMua||0)+mua;
+        if(sauTang<0||sauMua<0)throw new Error('Không đủ Ink để trừ (tặng '+(x.inkTang??x.soDu??0)+', mua '+(x.inkMua||0)+').');
+        t.set(vid,{inkTang:sauTang,inkMua:sauMua,soDu:sauTang+sauMua,gdCuoi:id,capNhatAt:SV.serverTimestamp()});
+        t.set(gd,{loai,tang,mua,sauTang,sauMua,lyDo:ly,taoBoi:ME.uid,taoAt:SV.serverTimestamp()});
+        if(tcRef)t.set(tcRef,{uid:a.uid,taoAt:SV.serverTimestamp()});
+        addLog(t,{h:'cong_ink',d:{loai:'tacgia',uid:a.uid},n:a.ten,r:n+' Ink: '+ly});
+      });
+      ma=db.collection('nhatky').doc().id;g('k_n').value='';g('k_l').value='';g('k_tc').value='';alert('Đã ghi.');
+    }catch(e){alert('Chưa ghi được: '+(e.message||e.code))}finally{btn.disabled=false}};
 };
 </script></body></html>

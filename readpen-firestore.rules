@@ -452,6 +452,39 @@ service cloud.firestore {
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daDot', 'vdTruyen'])
           && burnProof();
       }
+      // Pen: chủ web cộng trừ tay, bắt buộc kèm một dòng trong pen_dieuchinh
+      match /pen/tong {
+        function cuKiem() { return resource == null ? 0 : resource.data.get('kiemDuoc', 0); }
+        function cuDot() { return resource == null ? 0 : resource.data.get('daDot', 0); }
+        function dieuChinhHopLe() {
+          let d = request.resource.data;
+          let gd = /databases/$(database)/documents/tacgia/$(userId)/pen_dieuchinh/$(d.gdCuoi);
+          return isChuWeb()
+            && d.kiemDuoc is int && d.daDot == cuDot() && d.kiemDuoc >= d.daDot
+            && !exists(gd) && existsAfter(gd)
+            && getAfter(gd).data.n == d.kiemDuoc - cuKiem();
+        }
+        allow read: if isChuWeb();
+        allow create: if dieuChinhHopLe()
+          && request.resource.data.keys().hasOnly(['kiemDuoc', 'daDot', 'gdCuoi']);
+        allow update: if dieuChinhHopLe()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['kiemDuoc', 'daDot', 'gdCuoi']);
+      }
+      match /pen_dieuchinh/{id} {
+        allow read: if selfDoc() || isChuWeb();
+        allow create: if isChuWeb()
+          && request.resource.data.keys().hasOnly(['n', 'sau', 'lyDo', 'taoBoi', 'taoAt'])
+          && request.resource.data.n is int && request.resource.data.n != 0
+          && request.resource.data.lyDo is string
+          && request.resource.data.lyDo.size() >= 5 && request.resource.data.lyDo.size() <= 200
+          && request.resource.data.taoBoi == request.auth.uid
+          && request.resource.data.taoAt == request.time
+          && getAfter(/databases/$(database)/documents/tacgia/$(userId)/pen/tong).data.gdCuoi == id
+          && request.resource.data.sau
+             == getAfter(/databases/$(database)/documents/tacgia/$(userId)/pen/tong).data.kiemDuoc
+                - getAfter(/databases/$(database)/documents/tacgia/$(userId)/pen/tong).data.daDot;
+        allow update, delete: if false;
+      }
       match /pen_ngay/{d} {
         allow read: if selfDoc();
         allow write: if false;
@@ -782,10 +815,60 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // ================= INK: số dư chỉ chủ web (và máy chủ) ghi =================
+    // ================= INK: ví và sổ giao dịch =================
+    // Chỉ chủ web (và sau này máy chủ) ghi. Số dư và dòng sổ phải được ghi cùng lúc.
     match /ink/{uid} {
+      // Số dư cũ (chỉ có soDu) được tính là Ink tặng
+      function cuTang() { return resource == null ? 0 : resource.data.get('inkTang', resource.data.get('soDu', 0)); }
+      function cuMua() { return resource == null ? 0 : resource.data.get('inkMua', 0); }
+      function viHopLe() {
+        let d = request.resource.data;
+        let gd = /databases/$(database)/documents/ink/$(uid)/giaodich/$(d.gdCuoi);
+        return isChuWeb()
+          && d.keys().hasOnly(['inkTang', 'inkMua', 'soDu', 'gdCuoi', 'capNhatAt'])
+          && d.inkTang is int && d.inkTang >= 0
+          && d.inkMua is int && d.inkMua >= 0
+          && d.soDu == d.inkTang + d.inkMua
+          && d.capNhatAt == request.time
+          && !exists(gd) && existsAfter(gd)
+          && getAfter(gd).data.tang == d.inkTang - cuTang()
+          && getAfter(gd).data.mua == d.inkMua - cuMua();
+      }
       allow read: if signedIn() && (request.auth.uid == uid || isChuWeb());
-      allow write: if isChuWeb();
+      allow create, update: if viHopLe();
+      allow delete: if false;
+
+      match /giaodich/{id} {
+        function loaiHopLe() {
+          let d = request.resource.data;
+          return (d.loai == 'tang' && d.tang > 0 && d.mua == 0)
+            || (d.loai == 'dieuchinh' && (d.tang != 0 || d.mua != 0))
+            || (d.loai == 'nap' && d.tang == 0 && d.mua > 0
+                && id.matches('nap_[A-Z0-9_-]{4,60}')
+                && !exists(/databases/$(database)/documents/inkthamchieu/$(id.split('nap_')[1]))
+                && getAfter(/databases/$(database)/documents/inkthamchieu/$(id.split('nap_')[1])).data.uid == uid);
+        }
+        allow read: if signedIn() && (request.auth.uid == uid || isChuWeb());
+        allow create: if isChuWeb()
+          && request.resource.data.keys().hasOnly(['loai', 'tang', 'mua', 'sauTang', 'sauMua', 'lyDo', 'taoBoi', 'taoAt'])
+          && request.resource.data.tang is int && request.resource.data.mua is int
+          && loaiHopLe()
+          && request.resource.data.lyDo is string
+          && request.resource.data.lyDo.size() >= 5 && request.resource.data.lyDo.size() <= 200
+          && request.resource.data.taoBoi == request.auth.uid
+          && request.resource.data.taoAt == request.time
+          && getAfter(/databases/$(database)/documents/ink/$(uid)).data.gdCuoi == id
+          && request.resource.data.sauTang == getAfter(/databases/$(database)/documents/ink/$(uid)).data.inkTang
+          && request.resource.data.sauMua == getAfter(/databases/$(database)/documents/ink/$(uid)).data.inkMua;
+        allow update, delete: if false;
+      }
+    }
+
+    // Mã tham chiếu ngân hàng đã cộng: mỗi mã chỉ dùng một lần cho cả web
+    match /inkthamchieu/{ma} {
+      allow read: if isChuWeb();
+      allow create: if isChuWeb();
+      allow update, delete: if false;
     }
 
     // Mọi collection khác (admins, readerSettings, ...) mặc định bị khóa.
