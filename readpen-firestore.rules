@@ -1,0 +1,718 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ================= HÀM DÙNG CHUNG =================
+    function signedIn() { return request.auth != null; }
+    function profileOf(uid) { return get(/databases/$(database)/documents/tacgia/$(uid)).data; }
+    function myProfile() { return profileOf(request.auth.uid); }
+
+    // CHỦ WEB: xác định bằng tài liệu caidat/chuweb (chỉ tạo/sửa được trong Firebase Console).
+    function isChuWeb() {
+      return signedIn()
+        && get(/databases/$(database)/documents/caidat/chuweb).data.uid == request.auth.uid;
+    }
+    function isAdminRole() { return signedIn() && myProfile().vaitro == 'admin'; }
+    function isStaff() { return isChuWeb() || isAdminRole(); }
+
+    // Bị chặn = không viết/sửa được; hết hạn khoaDen thì tự mở lại. Vẫn đọc, thích, đọc dở bình thường.
+    function notBlocked() {
+      return signedIn()
+        && (myProfile().trangthai_tacgia != 'bi_chan'
+            || (myProfile().get('khoaDen', null) != null && myProfile().khoaDen < request.time));
+    }
+
+    function storyData(sid) { return get(/databases/$(database)/documents/khotruyen/$(sid)).data; }
+    function isStoryOwner(sid) { return signedIn() && storyData(sid).tacgia_id == request.auth.uid; }
+    function ownerOrChuWeb(sid) { return isStoryOwner(sid) || isChuWeb(); }
+    // Admin KHÔNG sửa nội dung và KHÔNG xem bản nháp/thống kê riêng của tác giả.
+    function canManageStory(sid) { return notBlocked() && ownerOrChuWeb(sid); }
+    function canSeePrivate(sid) { return ownerOrChuWeb(sid); }
+    // Admin được xem truyện/chương đang bị ẩn để xử lý.
+    function canSeeStoryDoc(sid) { return ownerOrChuWeb(sid) || isAdminRole(); }
+    function storyIsPublic(sid) { return storyData(sid).congkhai == true; }
+
+    // Tháng dương lịch theo giờ Việt Nam (UTC+7), dạng yyyymm (vd 202612)
+    function vnMonth(t) {
+      let v = t + duration.value(7, 'h');
+      return v.year() * 100 + v.month();
+    }
+
+    // ================= BÌNH LUẬN: kiểm tra nội dung =================
+    // 1-350 ký tự, không toàn khoảng trắng, không chứa liên kết / tên miền / @ / t.me / zalo.me
+    function cmtOk(t) {
+      return t is string && t.size() >= 1 && t.size() <= 350
+        && t.matches('[\\s\\S]*[^\\s][\\s\\S]*')
+        && !t.lower().matches('[\\s\\S]*(https?:|www\\.|t\\.me|zalo\\.me|@|[a-z0-9] ?[.,] ?(com|net|org|vn|me|xyz|info|io|co|tv|ly|gg|cc|link|site|online|club|top|shop|app|dev|biz|us|uk)\\b)[\\s\\S]*');
+    }
+
+    // ================= TRUYỆN =================
+    match /khotruyen/{storyId} {
+
+      function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+      // Lượt đọc: +1 luotDoc kèm đúng 1 tài liệu luotdoc/{uid} MỚI của chương luotChuongCuoi (cùng lô ghi)
+      function countRead() {
+        let cid = request.resource.data.luotChuongCuoi;
+        let mine = /databases/$(database)/documents/khotruyen/$(storyId)/chuong/$(cid)/luotdoc/$(request.auth.uid);
+        return signedIn()
+          && resource.data.congkhai == true
+          && changedKeys().hasOnly(['luotDoc', 'luotChuongCuoi'])
+          && request.resource.data.luotChuongCuoi is string
+          && request.resource.data.luotDoc == resource.data.luotDoc + 1
+          && exists(/databases/$(database)/documents/khotruyen/$(storyId)/chuong/$(cid))
+          && !exists(mine)
+          && existsAfter(mine);
+      }
+
+      // Yêu thích: +1 khi tạo nguoithich/{uid}; -1 khi xóa nó (cùng lô ghi)
+      function countLike() {
+        let mine = /databases/$(database)/documents/khotruyen/$(storyId)/nguoithich/$(request.auth.uid);
+        return signedIn()
+          && resource.data.congkhai == true
+          && changedKeys().hasOnly(['luotThich'])
+          && (
+            (request.resource.data.luotThich == resource.data.luotThich + 1 && !exists(mine) && existsAfter(mine))
+            ||
+            (request.resource.data.luotThich == resource.data.luotThich - 1 && request.resource.data.luotThich >= 0
+              && exists(mine) && !existsAfter(mine))
+          );
+      }
+
+      // Admin ẩn truyện: bắt buộc có lý do + dòng nhật ký tạo cùng lô ghi
+      function adminHide() {
+        let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('anLogId', '-'));
+        return isAdminRole()
+          && changedKeys().hasOnly(['congkhai', 'anBoi', 'anBoiUid', 'anBoiTen', 'anBoiLyDo', 'anBoiAt', 'anLogId'])
+          && request.resource.data.congkhai == false
+          && request.resource.data.anBoi == true
+          && request.resource.data.anBoiUid == request.auth.uid
+          && request.resource.data.anBoiLyDo is string
+          && request.resource.data.anBoiLyDo.size() >= 5
+          && existsAfter(log)
+          && getAfter(log).data.adminUid == request.auth.uid;
+      }
+
+      // Đã xuất bản: ai cũng đọc. Chưa xuất bản/bị ẩn: chủ truyện, admin, chủ web.
+      allow read: if resource.data.congkhai == true
+        || (signedIn() && (resource.data.tacgia_id == request.auth.uid || isStaff()));
+
+      // Admin không đăng truyện.
+      allow create: if notBlocked()
+        && myProfile().vaitro != 'admin'
+        && request.resource.data.tacgia_id == request.auth.uid
+        && request.resource.data.congkhai == false
+        && request.resource.data.get('anBoi', false) == false
+        && request.resource.data.luotDoc == 0
+        && request.resource.data.luotThich == 0
+        && request.resource.data.soChuong == 0;
+
+      allow update: if
+        // chủ web: làm tất cả (kể cả khôi phục truyện bị ẩn)
+        isChuWeb()
+        // chủ truyện: sửa nội dung; không đụng bộ đếm, không tự gỡ lệnh ẩn, không đổi chủ
+        || (notBlocked()
+            && resource.data.tacgia_id == request.auth.uid
+            && request.resource.data.tacgia_id == resource.data.tacgia_id
+            && !changedKeys().hasAny(['luotDoc', 'luotThich', 'luotChuongCuoi',
+                                      'anBoi', 'anBoiUid', 'anBoiTen', 'anBoiLyDo', 'anBoiAt', 'anLogId'])
+            && !(resource.data.get('anBoi', false) == true && changedKeys().hasAny(['congkhai'])))
+        // admin: chỉ ẩn, kèm nhật ký
+        || adminHide()
+        // người đọc / người thích: chỉ tăng bộ đếm kèm tài liệu chứng minh
+        || countRead()
+        || countLike();
+
+      // Xóa vĩnh viễn: chỉ chủ truyện hoặc chủ web (admin chỉ gửi yêu cầu xóa)
+      allow delete: if canManageStory(storyId);
+
+      // ---------- Chương (đã đăng + hẹn lịch; chương hẹn lịch KHÔNG chứa nội dung) ----------
+      match /chuong/{chapterId} {
+
+        function lichOk() {
+          return request.resource.data.get('trangthaichuong', '') != 'len_lich'
+              || request.resource.data.get('noidung', '') == '';
+        }
+
+        // Admin ẩn chương: nội dung chuyển sang luutru, chương công khai để trống, kèm nhật ký
+        function adminHideChapter() {
+          let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('anLogId', '-'));
+          let arch = /databases/$(database)/documents/khotruyen/$(storyId)/luutru/$(chapterId);
+          return isAdminRole()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anBoi', 'noidung', 'anLogId', 'anBoiLyDo'])
+            && request.resource.data.anBoi == true
+            && request.resource.data.noidung == ''
+            && existsAfter(arch)
+            && existsAfter(log)
+            && getAfter(log).data.adminUid == request.auth.uid;
+        }
+
+        allow read: if storyIsPublic(storyId) || canSeeStoryDoc(storyId);
+
+        allow create: if canManageStory(storyId)
+          && request.resource.data.get('anBoi', false) == false
+          && lichOk();
+
+        allow update: if (isChuWeb() && lichOk())
+          || (canManageStory(storyId)
+              && resource.data.get('anBoi', false) == false
+              && request.resource.data.get('anBoi', false) == false
+              && lichOk())
+          || adminHideChapter();
+
+        allow delete: if canManageStory(storyId);
+
+        // Lượt đọc hợp lệ: 1 người / 1 chương, tạo 1 lần; chỉ được bật cờ toiCuoi một lần, một chiều
+        match /luotdoc/{uid} {
+          allow read: if signedIn() && (uid == request.auth.uid || canSeePrivate(storyId));
+          allow create: if signedIn()
+            && uid == request.auth.uid
+            && request.resource.data.keys().hasOnly(['daDocAt', 'toiCuoi'])
+            && request.resource.data.daDocAt == request.time
+            && request.resource.data.toiCuoi == false
+            && storyIsPublic(storyId)
+            && exists(/databases/$(database)/documents/khotruyen/$(storyId)/chuong/$(chapterId))
+            && getAfter(/databases/$(database)/documents/khotruyen/$(storyId)).data.luotDoc
+               == storyData(storyId).luotDoc + 1;
+          allow update: if signedIn()
+            && uid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toiCuoi'])
+            && resource.data.toiCuoi == false
+            && request.resource.data.toiCuoi == true;
+          allow delete: if isChuWeb();
+        }
+      }
+
+      // ---------- Bản nháp: chỉ chủ truyện / chủ web ----------
+      match /bannhap/{chapterId} {
+        allow read: if canSeePrivate(storyId);
+        allow create, update, delete: if canManageStory(storyId);
+      }
+
+      // ---------- Lưu trữ nội dung chương bị admin ẩn ----------
+      match /luutru/{chapterId} {
+        allow read: if canSeeStoryDoc(storyId);
+        allow create: if isStaff()
+          && request.resource.data.keys().hasOnly(['tenchuong', 'noidung', 'luuAt', 'anLogId'])
+          && existsAfter(/databases/$(database)/documents/nhatky/$(request.resource.data.anLogId));
+        allow update, delete: if isChuWeb();
+      }
+
+      // ---------- Người yêu thích ----------
+      match /nguoithich/{uid} {
+        allow read: if signedIn() && (uid == request.auth.uid || canSeePrivate(storyId));
+        allow create: if signedIn()
+          && uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['thichAt'])
+          && request.resource.data.thichAt == request.time
+          && storyIsPublic(storyId)
+          && getAfter(/databases/$(database)/documents/khotruyen/$(storyId)).data.luotThich
+             == storyData(storyId).luotThich + 1;
+        allow update: if false;
+        allow delete: if signedIn() && uid == request.auth.uid
+          && getAfter(/databases/$(database)/documents/khotruyen/$(storyId)).data.luotThich
+             == storyData(storyId).luotThich - 1;
+      }
+
+      // ---------- Vinh danh bằng Pen: 1 lần / tháng dương lịch (giờ VN) / người / tác phẩm ----------
+      match /vinhdanh/{vid} {
+        allow read: if signedIn() && (resource.data.uid == request.auth.uid || canSeePrivate(storyId));
+        allow create: if signedIn()
+          && vid == string(vnMonth(request.time)) + '_' + request.auth.uid
+          && request.resource.data.keys().hasOnly(['uid', 'soPen', 'thang', 'anDanh', 'taoAt'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.soPen is int
+          && request.resource.data.soPen >= 1
+          && request.resource.data.soPen <= 25
+          && request.resource.data.thang == vnMonth(request.time)
+          && request.resource.data.anDanh is bool
+          && request.resource.data.taoAt == request.time
+          && storyIsPublic(storyId)
+          && storyData(storyId).tacgia_id != request.auth.uid           // không tự vinh danh
+          && getAfter(/databases/$(database)/documents/tacgia/$(request.auth.uid)/pen/tong).data.daDot
+             == get(/databases/$(database)/documents/tacgia/$(request.auth.uid)/pen/tong).data.daDot
+                + request.resource.data.soPen;
+        allow update, delete: if false;
+      }
+
+      // ---------- Bình luận (1 cấp trả lời: chaId == '' là bình luận gốc) ----------
+      match /binhluan/{bid} {
+
+        function cmtChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+        // Chống spam: mỗi lần đăng phải ghi kèm tacgia/{uid}/bl_cho/{key} (luc == request.time)
+        // và lần trước phải cách đủ `secs` giây. key: <truyen>_<chuong> (gốc, 30s), <truyen>_<chuong>_tl (trả lời, 10s), _all (chung, 5s)
+        function cdOk(key, secs) {
+          let ref = /databases/$(database)/documents/tacgia/$(request.auth.uid)/bl_cho/$(key);
+          return getAfter(ref).data.luc == request.time
+            && (!exists(ref) || get(ref).data.luc + duration.value(secs, 's') <= request.time);
+        }
+
+        function cmtCreate() {
+          let d = request.resource.data;
+          let chap = /databases/$(database)/documents/khotruyen/$(storyId)/chuong/$(d.chuongId);
+          let pid = d.chaId == '' ? '_' : d.chaId;
+          let parent = /databases/$(database)/documents/khotruyen/$(storyId)/binhluan/$(pid);
+          return signedIn() && notBlocked()
+            && myProfile().get('daXacNhan18', false) == true
+            && storyIsPublic(storyId)
+            && d.keys().hasOnly(['uid', 'chuongId', 'chuongSo', 'noiDung', 'chaId', 'taoAt', 'soThich', 'trangthai'])
+            && d.keys().hasAll(['uid', 'chuongId', 'chuongSo', 'noiDung', 'chaId', 'taoAt', 'soThich', 'trangthai'])
+            && d.uid == request.auth.uid
+            && d.chuongId is string && d.chuongSo is int && d.chuongSo >= 1
+            && exists(chap)
+            && cmtOk(d.noiDung)
+            && d.chaId is string
+            && d.taoAt == request.time
+            && d.soThich == 0
+            && d.trangthai == 'hien'
+            && (d.chaId == ''
+                ? cdOk(storyId + '_' + d.chuongId, 30)
+                : (get(parent).data.chaId == '' && get(parent).data.chuongId == d.chuongId
+                   && cdOk(storyId + '_' + d.chuongId + '_tl', 10)))
+            && cdOk('_all', 5);
+        }
+
+        // Tự sửa nội dung bình luận của mình
+        function cmtEdit() {
+          return signedIn() && notBlocked()
+            && resource.data.uid == request.auth.uid
+            && resource.data.trangthai == 'hien'
+            && cmtChanged().hasOnly(['noiDung', 'suaAt'])
+            && cmtOk(request.resource.data.noiDung)
+            && request.resource.data.suaAt == request.time;
+        }
+
+        // Tự xóa (xóa trắng nội dung, giữ lại khung để các trả lời bên dưới không mồ côi)
+        function cmtSelfDelete() {
+          return signedIn()
+            && resource.data.uid == request.auth.uid
+            && resource.data.trangthai == 'hien'
+            && cmtChanged().hasOnly(['noiDung', 'trangthai'])
+            && request.resource.data.trangthai == 'tu_xoa'
+            && request.resource.data.noiDung == '';
+        }
+
+        // Admin xóa: bắt buộc có lý do + dòng nhật ký tạo cùng lô ghi
+        function cmtAdminDelete() {
+          let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('xoaLogId', '-'));
+          return isAdminRole()
+            && resource.data.trangthai == 'hien'
+            && cmtChanged().hasOnly(['noiDung', 'trangthai', 'xoaLyDo', 'xoaLogId'])
+            && request.resource.data.trangthai == 'qt_xoa'
+            && request.resource.data.noiDung == ''
+            && request.resource.data.xoaLyDo is string
+            && request.resource.data.xoaLyDo.size() >= 5
+            && existsAfter(log)
+            && getAfter(log).data.adminUid == request.auth.uid;
+        }
+
+        // Thích: +1 khi tạo tacgia/{uid}/bl_thich/{bid}; -1 khi xóa nó (cùng lô ghi)
+        function cmtLike() {
+          let mine = /databases/$(database)/documents/tacgia/$(request.auth.uid)/bl_thich/$(bid);
+          return signedIn()
+            && cmtChanged().hasOnly(['soThich'])
+            && (
+              (request.resource.data.soThich == resource.data.soThich + 1 && !exists(mine) && existsAfter(mine))
+              ||
+              (request.resource.data.soThich == resource.data.soThich - 1 && request.resource.data.soThich >= 0
+                && exists(mine) && !existsAfter(mine))
+            );
+        }
+
+        allow read: if storyIsPublic(storyId) || canSeeStoryDoc(storyId);
+        allow create: if cmtCreate();
+        allow update: if isChuWeb() || cmtEdit() || cmtSelfDelete() || cmtAdminDelete() || cmtLike();
+        allow delete: if isChuWeb();
+      }
+
+      // ---------- Thống kê tính sẵn (chạy ngầm ghi): chỉ chủ truyện / chủ web đọc ----------
+      match /thongke/{tid} {
+        allow read: if canSeePrivate(storyId);
+        allow write: if false;
+      }
+    }
+
+    // ================= HỒ SƠ TÁC GIẢ =================
+    match /tacgia/{userId} {
+
+      function selfDoc() { return signedIn() && request.auth.uid == userId; }
+
+      // Pen: nhận Pen do chạy ngầm ghi; người dùng chỉ được tăng daDot khi đốt Pen (kèm tài liệu vinhdanh)
+      function burnProof() {
+        let vd = /databases/$(database)/documents/khotruyen/$(request.resource.data.vdTruyen)/vinhdanh/$(string(vnMonth(request.time)) + '_' + request.auth.uid);
+        return request.resource.data.vdTruyen is string
+          && !exists(vd)
+          && existsAfter(vd)
+          && request.resource.data.daDot == resource.data.daDot + getAfter(vd).data.soPen
+          && request.resource.data.daDot <= resource.data.kiemDuoc;
+      }
+
+      // Admin cảnh cáo/khóa tạm: chỉ với tài khoản tác giả thường, kèm nhật ký
+      function adminDiscipline() {
+        let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('hanhDongLogId', '-'));
+        return isAdminRole()
+          && resource.data.vaitro == 'tac_gia'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trangthai_tacgia', 'khoaDen', 'soCanhBao', 'hanhDongLogId'])
+          && request.resource.data.trangthai_tacgia in ['hoat_dong', 'canh_bao', 'bi_chan']
+          && existsAfter(log)
+          && getAfter(log).data.adminUid == request.auth.uid;
+      }
+
+      allow read: if true;
+
+      // Đăng ký: bắt buộc đã xác nhận đủ 18 tuổi; không lưu email ở nơi ai cũng đọc được
+      allow create: if selfDoc()
+        && request.resource.data.vaitro == 'tac_gia'
+        && request.resource.data.trangthai_tacgia == 'hoat_dong'
+        && request.resource.data.captacgia == 'level_1'
+        && request.resource.data.daXacNhan18 == true
+        && request.resource.data.xacNhan18At == request.time
+        && !('email' in request.resource.data);
+
+      allow update: if isChuWeb()
+        || adminDiscipline()
+        || (selfDoc()
+            && request.resource.data.vaitro == resource.data.vaitro
+            && request.resource.data.trangthai_tacgia == resource.data.trangthai_tacgia
+            && request.resource.data.captacgia == resource.data.captacgia
+            && request.resource.data.get('khoaDen', null) == resource.data.get('khoaDen', null)
+            && request.resource.data.get('soCanhBao', 0) == resource.data.get('soCanhBao', 0)
+            && request.resource.data.get('hanhDongLogId', null) == resource.data.get('hanhDongLogId', null)
+            && !('email' in request.resource.data)
+            && (!('username' in resource.data) || request.resource.data.username == resource.data.username)
+            && (!('ngayThamGia' in resource.data) || request.resource.data.ngayThamGia == resource.data.ngayThamGia)
+            // tài khoản cũ chưa xác nhận 18 tuổi được bổ sung một lần; đã xác nhận thì không đổi
+            && (('daXacNhan18' in resource.data && request.resource.data.daXacNhan18 == resource.data.daXacNhan18)
+                || (!('daXacNhan18' in resource.data)
+                    && request.resource.data.get('daXacNhan18', false) == true
+                    && request.resource.data.get('xacNhan18At', null) == request.time)));
+
+      // Tự xóa tài khoản: được (trừ chủ web). Chủ web xóa được tài khoản khác, không ai xóa được chủ web.
+      allow delete: if (selfDoc() && !isChuWeb())
+        || (isChuWeb() && userId != request.auth.uid);
+
+      // Vị trí đọc
+      match /dangdoc/{storyId} {
+        allow read, delete: if selfDoc();
+        allow create, update: if selfDoc()
+          && request.resource.data.keys().hasOnly(['truyenId', 'chuongId', 'thutuDangDoc', 'doanDangDoc', 'tiLe', 'daDocHet', 'capNhatAt'])
+          && request.resource.data.truyenId == storyId
+          && request.resource.data.chuongId is string
+          && request.resource.data.thutuDangDoc is int && request.resource.data.thutuDangDoc >= 0
+          && request.resource.data.doanDangDoc is int && request.resource.data.doanDangDoc >= 0
+          && request.resource.data.tiLe is number && request.resource.data.tiLe >= 0 && request.resource.data.tiLe <= 100
+          && request.resource.data.get('daDocHet', false) is bool
+          && request.resource.data.capNhatAt == request.time;
+      }
+
+      // Danh sách truyện yêu thích của chính mình
+      match /yeuthich/{storyId} {
+        allow read, write: if selfDoc();
+      }
+
+      // Bình luận: mốc thời gian đăng gần nhất (chống spam) - chỉ chủ tài khoản ghi/đọc
+      match /bl_cho/{k} {
+        allow read: if selfDoc();
+        allow create, update: if selfDoc()
+          && request.resource.data.keys().hasOnly(['luc'])
+          && request.resource.data.luc == request.time;
+        allow delete: if false;
+      }
+
+      // Bình luận: những bình luận mình đã thích (id = id bình luận)
+      match /bl_thich/{cid} {
+        allow read: if selfDoc();
+        allow create: if selfDoc()
+          && request.resource.data.keys().hasOnly(['truyenId', 'thichAt'])
+          && request.resource.data.truyenId is string
+          && request.resource.data.thichAt == request.time
+          && getAfter(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId)/binhluan/$(cid)).data.soThich
+             == get(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId)/binhluan/$(cid)).data.soThich + 1;
+        allow update: if false;
+        allow delete: if selfDoc()
+          && getAfter(/databases/$(database)/documents/khotruyen/$(resource.data.truyenId)/binhluan/$(cid)).data.soThich
+             == get(/databases/$(database)/documents/khotruyen/$(resource.data.truyenId)/binhluan/$(cid)).data.soThich - 1;
+      }
+
+      // Thông báo riêng (bị ẩn, cảnh cáo...): admin/chủ web tạo; chỉ chủ đọc, đánh dấu đã đọc, xóa
+      match /thongbao/{id} {
+        allow read: if selfDoc();
+        allow create: if isStaff();
+        allow update: if selfDoc()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daDoc']);
+        allow delete: if selfDoc();
+      }
+
+      // Pen: số dư. kiemDuoc do chạy ngầm ghi; daDot chỉ tăng khi đốt Pen hợp lệ.
+      match /pen/{pid} {
+        allow read: if selfDoc();
+        allow create, delete: if false;
+        allow update: if pid == 'tong' && selfDoc()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daDot', 'vdTruyen'])
+          && burnProof();
+      }
+      match /pen_ngay/{d} {
+        allow read: if selfDoc();
+        allow write: if false;
+      }
+      match /pen_sosach/{id} {
+        allow read: if selfDoc();
+        allow write: if false;
+      }
+    }
+
+    // ================= CÀI ĐẶT HỆ THỐNG (chủ web) =================
+    // caidat/chuweb = { uid: "<UID của chủ web>" } tạo tay trong Console.
+    // caidat/pen    = quy định Pen (chủ web sửa, admin không được).
+    match /caidat/{id} {
+      allow read: if true;
+      allow write: if isChuWeb();
+    }
+
+    // ================= NHẬT KÝ LÀM VIỆC CỦA ADMIN =================
+    match /nhatky/{id} {
+      allow read: if isChuWeb();
+      allow create: if isStaff()
+        && request.resource.data.keys().hasOnly(['adminUid', 'adminTen', 'hanhDong', 'doiTuong', 'tenDoiTuong', 'lyDo', 'taoAt', 'daKhoiPhuc'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.taoAt == request.time
+        && request.resource.data.lyDo is string
+        && request.resource.data.lyDo.size() >= 5
+        && request.resource.data.lyDo.size() <= 500;
+      allow update: if isChuWeb()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['daKhoiPhuc']);
+      allow delete: if false;
+    }
+
+    // ================= BÁO CÁO VI PHẠM =================
+    match /baocao/{id} {
+      allow create: if signedIn()
+        && request.resource.data.nguoiBaoCao == request.auth.uid
+        && request.resource.data.trangThai == 'moi'
+        && request.resource.data.taoAt == request.time
+        && request.resource.data.get('ghiChu', '') is string
+        && request.resource.data.get('ghiChu', '').size() <= 500
+        && (
+          // báo cáo truyện / chương
+          (request.resource.data.loai in ['truyen', 'chuong']
+            && request.resource.data.truyenId is string
+            && exists(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId))
+            && id == request.auth.uid + '_' + request.resource.data.truyenId + '_' + request.resource.data.get('chuongId', '0')
+            && request.resource.data.keys().hasOnly(['loai', 'truyenId', 'chuongId', 'lyDo', 'ghiChu', 'nguoiBaoCao', 'trangThai', 'taoAt'])
+            && request.resource.data.lyDo in ['dao_van', 'noi_dung_cam', 'spam', 'sai_the_loai', 'khac'])
+          ||
+          // báo cáo truyện tương tác
+          (request.resource.data.loai == 'tuongtac'
+            && request.resource.data.tuongTacId is string
+            && id == request.auth.uid + '_tt_' + request.resource.data.tuongTacId
+            && request.resource.data.keys().hasOnly(['loai', 'tuongTacId', 'lyDo', 'ghiChu', 'nguoiBaoCao', 'trangThai', 'taoAt'])
+            && request.resource.data.lyDo in ['dao_van', 'noi_dung_cam', 'spam', 'sai_the_loai', 'khac']
+            && exists(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId))
+            && get(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId)).data.congkhai == true)
+          ||
+          // báo cáo bình luận
+          (request.resource.data.loai == 'binhluan'
+            && request.resource.data.binhLuanId is string
+            && request.resource.data.chuongId is string
+            && request.resource.data.truyenId is string
+            && id == request.auth.uid + '_' + request.resource.data.truyenId + '_bl_' + request.resource.data.binhLuanId
+            && request.resource.data.keys().hasOnly(['loai', 'truyenId', 'chuongId', 'binhLuanId', 'lyDo', 'ghiChu', 'nguoiBaoCao', 'trangThai', 'taoAt'])
+            && request.resource.data.lyDo in ['spam', 'link_rac', 'xuc_pham', 'spoil_nang']
+            && exists(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId)/binhluan/$(request.resource.data.binhLuanId)))
+        );
+      allow read: if isStaff() || (signedIn() && resource.data.nguoiBaoCao == request.auth.uid);
+      allow update: if isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trangThai', 'xuLyBoi', 'xuLyAt', 'ketQua']);
+      allow delete: if isChuWeb();
+    }
+
+    // ================= KHÁNG CÁO (tác giả bị ẩn gửi phản hồi) =================
+    match /khangcao/{id} {
+      allow create: if signedIn()
+        && id == request.auth.uid + '_' + request.resource.data.truyenId
+        && request.resource.data.keys().hasOnly(['truyenId', 'noiDung', 'nguoiGui', 'trangThai', 'taoAt'])
+        && request.resource.data.nguoiGui == request.auth.uid
+        && request.resource.data.trangThai == 'moi'
+        && request.resource.data.taoAt == request.time
+        && request.resource.data.noiDung is string
+        && request.resource.data.noiDung.size() > 0
+        && request.resource.data.noiDung.size() <= 1000
+        && storyData(request.resource.data.truyenId).tacgia_id == request.auth.uid
+        && storyData(request.resource.data.truyenId).get('anBoi', false) == true;
+      allow read: if isStaff() || (signedIn() && resource.data.nguoiGui == request.auth.uid);
+      allow update: if isStaff()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trangThai', 'phanHoi', 'xuLyBoi', 'xuLyAt']);
+      allow delete: if isChuWeb();
+    }
+
+    // ================= YÊU CẦU XÓA VĨNH VIỄN (admin gửi, chủ web duyệt) =================
+    match /yeucauxoa/{id} {
+      allow create: if isAdminRole()
+        && request.resource.data.keys().hasOnly(['truyenId', 'tenTruyen', 'lyDo', 'adminUid', 'adminTen', 'trangThai', 'taoAt'])
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.trangThai == 'cho_duyet'
+        && request.resource.data.taoAt == request.time;
+      allow read: if isStaff();
+      allow update, delete: if isChuWeb();
+    }
+
+    // ================= THÔNG BÁO HỆ THỐNG =================
+    match /thongbaohethong/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    // ================= BẢNG XẾP HẠNG (chạy ngầm ghi) =================
+    match /bangxephang/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ================= TRẠNG THÁI CÔNG VIỆC CHẠY NGẦM =================
+    match /hethong/{id} {
+      allow read: if isChuWeb();
+      allow write: if false;
+    }
+
+    // ================= LIÊN HỆ: ai cũng gửi được, chỉ chủ web đọc =================
+    match /lienhe/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['ten', 'email', 'loai', 'tieude', 'noidung', 'taoAt'])
+        && request.resource.data.ten is string && request.resource.data.ten.size() <= 100
+        && request.resource.data.email is string && request.resource.data.email.size() <= 150
+        && request.resource.data.get('loai', '') is string && request.resource.data.get('loai', '').size() <= 50
+        && request.resource.data.get('tieude', '') is string && request.resource.data.get('tieude', '').size() <= 200
+        && request.resource.data.noidung is string
+        && request.resource.data.noidung.size() > 0 && request.resource.data.noidung.size() <= 5000
+        && request.resource.data.taoAt == request.time;
+      allow read, update, delete: if isChuWeb();
+    }
+
+    // ================= DANH MỤC: admin/chủ web quản lý thể loại =================
+    match /danhmuc/{docId} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    // ================= TỔNG VINH DANH THEO THÁNG (chạy ngầm ghi, ai cũng đọc) =================
+    match /vinhdanhthang/{id} {
+      allow read: if true;
+      allow write: if false;
+    }
+
+    // ================= BÌA / AVATAR CŨ CẦN DỌN (người dùng ghi link của mình, chủ web quản lý) =================
+    match /bialoai/{id} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['url', 'truyenId', 'uid', 'lyDo', 'taoAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.url is string && request.resource.data.url.size() <= 500
+        && request.resource.data.truyenId is string
+        && request.resource.data.lyDo in ['thay_bia', 'thay_avatar', 'xoa_truyen']
+        && request.resource.data.taoAt == request.time;
+      allow read, update, delete: if isChuWeb();
+    }
+
+    // ================= TRUY VẤN NHÓM: lịch sử vinh danh của chính mình (tab "Đã vinh danh") =================
+    match /{path=**}/vinhdanh/{vid} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // ================= TRUYỆN TƯƠNG TÁC =================
+    match /tuongtac/{id} {
+
+      // Truyện tương tác có thể độc lập (truyenId rỗng), hoặc gắn với
+      // truyện chữ thuộc chính tác giả đang tạo/sửa.
+      function ttLinkOk(data) {
+        return data.get('truyenId', '') == ''
+          || (
+            data.get('truyenId', '') is string
+            && storyData(data.truyenId).tacgia_id == request.auth.uid
+          );
+      }
+
+      function ttModerationKeysOnly() {
+        return request.resource.data.diff(resource.data)
+          .affectedKeys().hasOnly(['congkhai', 'anBoi']);
+      }
+
+      // Công khai cho mọi người; bản riêng/đã ẩn chỉ chủ truyện,
+      // admin hoặc chủ web được xem.
+      allow read: if resource.data.congkhai == true
+        || (
+          signedIn()
+          && (
+            resource.data.tacgia_id == request.auth.uid
+            || isStaff()
+          )
+        );
+
+      // Tạo: chỉ tác giả đã đăng nhập, không bị chặn và không phải admin.
+      allow create: if notBlocked()
+        && myProfile().vaitro != 'admin'
+        && request.resource.data.tacgia_id == request.auth.uid
+        && request.resource.data.get('anBoi', false) == false
+        && ttLinkOk(request.resource.data);
+
+      // Tác giả được sửa nội dung và tự gỡ công khai tác phẩm của mình.
+      // Không được đổi chủ sở hữu, tự đổi cờ kiểm duyệt, hoặc tự khôi phục
+      // tác phẩm đã bị quản trị ẩn.
+      allow update: if (
+          notBlocked()
+          && resource.data.tacgia_id == request.auth.uid
+          && request.resource.data.tacgia_id == resource.data.tacgia_id
+          && request.resource.data.get('anBoi', false)
+             == resource.data.get('anBoi', false)
+          && (
+            resource.data.get('anBoi', false) != true
+            || request.resource.data.congkhai == false
+          )
+          && (
+            request.resource.data.get('truyenId', '')
+              == resource.data.get('truyenId', '')
+            || ttLinkOk(request.resource.data)
+          )
+        )
+
+        // Admin chỉ được ẩn/gỡ công khai; không khôi phục, sửa nội dung
+        // hoặc xóa vĩnh viễn.
+        || (
+          isAdminRole()
+          && ttModerationKeysOnly()
+          && request.resource.data.congkhai == false
+          && request.resource.data.anBoi == true
+        )
+
+        // Chủ web được ẩn hoặc khôi phục bằng hai trường kiểm duyệt.
+        || (
+          isChuWeb()
+          && ttModerationKeysOnly()
+          && (
+            (
+              request.resource.data.congkhai == false
+              && request.resource.data.anBoi == true
+            )
+            || (
+              request.resource.data.congkhai == true
+              && request.resource.data.anBoi == false
+            )
+          )
+        );
+
+      // Xóa vĩnh viễn: tác giả tự xóa tác phẩm của mình; chủ web xóa
+      // tác phẩm của bất kỳ ai; admin không có quyền xóa.
+      allow delete: if signedIn()
+        && (
+          resource.data.tacgia_id == request.auth.uid
+          || isChuWeb()
+        );
+    }
+
+    // ================= INK: số dư chỉ chủ web (và máy chủ) ghi =================
+    match /ink/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isChuWeb());
+      allow write: if isChuWeb();
+    }
+
+    // Mọi collection khác (admins, readerSettings, ...) mặc định bị khóa.
+  }
+}
