@@ -9,7 +9,7 @@
 .act{display:flex;flex-direction:column;gap:8px;margin-top:12px}.act .btn{padding:13px;font-size:15px;text-align:center}.act .btn.alt{background:var(--surface);color:var(--ink);border:1px solid var(--navy)}
 .inf{min-width:0;flex:1}.inf h1{font-family:'Noto Serif',serif;font-size:28px;line-height:1.25;margin:0 0 6px;color:var(--ink)}
 .inf .au{color:var(--goldtx);font-weight:600}.inf .au:hover{text-decoration:underline}.inf p{margin:8px 0;font-size:14px;color:var(--text2)}
-.sm{display:flex;gap:8px;margin-top:12px;position:relative}.sm button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--ink);font-weight:600}.sm .vdb.on{background:var(--surface);color:#b8862f}.sm button.on{background:var(--navy);color:#fff}
+.sm{display:flex;gap:8px;margin-top:12px;position:relative;flex-wrap:wrap;align-items:center}.sm .btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600}.sm button{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:8px 14px;font-size:13px;color:var(--ink);font-weight:600}.sm .vdb.on{background:var(--surface);color:#b8862f}.sm button.on{background:var(--navy);color:#fff}
 .sec{margin-top:26px}.sec h2{font-size:18px;color:var(--ink);margin:0 0 10px}
 .intro{overflow-wrap:anywhere;white-space:pre-line;line-height:1.75;font-size:15px;background:var(--surface);border-radius:12px;padding:14px 16px}.dim{color:var(--mute)}
 .chh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.chh h2{margin:0}
@@ -56,7 +56,7 @@ async function init(){
     document.title=S.tentruyen+' - ReadPen';
     if(S.tacgia_id){try{const a=await db.collection('tacgia').doc(S.tacgia_id).get();authorName=a.exists?a.data().butdanh:null}catch(e){}}
     if(!IS_FRAME)await userState();else{liked=false;resume=null}
-    render();loadJourneys();if(!IS_FRAME)similar();
+    render();if(!IS_FRAME)similar();
   }catch(e){console.error(e);app.innerHTML='<div class="msg">Không tải được. <button class="btn" onclick="init()">Thử lại</button></div>'}
 }
 async function userState(){
@@ -75,9 +75,8 @@ function render(){
   app.innerHTML=`<div class="top"><div class="cv">${coverHtml(S.tentruyen,S.biatruyen)}<div class="act">${IS_FRAME?play:`${first?`<a class="btn" href="${link(first)}&s=0">${r&&r.done?'Đọc lại từ đầu':'Đọc từ đầu'}</a>`:''}${r&&!r.done?`<a class="btn alt" href="${link(r.c)}">Đọc tiếp · Chương ${r.n} · ${r.pct}%</a>`:''}${play}`}</div></div>
 <div class="inf"><h1>${esc(S.tentruyen)}</h1>${S.tacgia_id&&authorName?`<a class="au" href="ho-so.html?u=${encodeURIComponent(S.tacgia_id)}">${esc(authorName)}</a>`:'<span class="au dim">Không xác định</span>'}
 <p>Thể loại: ${esc(S.theloai||'Truyện tương tác')} - Trạng thái: ${esc(S.trangthai||'')} ${IS_FRAME?'':'- Số chương: '+CH.length+' chương'}</p>${IS_FRAME?'':`<p>Lượt đọc: <b id="ld">${fmtNum(S.luotDoc||0)}</b> - Yêu thích: <b id="lt">${fmtNum(S.luotThich||0)}</b></p>`}
-<div class="sm">${IS_FRAME?'':`<button id="like" class="${liked?'on':''}">${liked?'♥ Đã thích':'♡ Yêu thích'}</button><span class="vd-slot" data-sid="${esc(ID)}" data-author="${esc(S.tacgia_id||'')}" data-label="1"></span>`}<button id="share">↗ Chia sẻ</button>${IS_FRAME?'<button id="rptTT">⚑ Báo cáo</button>':`<button id="dots" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;left:auto;right:0"><button class="btn" id="rpt" style="background:var(--surface);color:var(--text);border-radius:0;width:100%;text-align:left">⚑ Báo cáo</button></div>`}</div></div></div>
+<div class="sm">${IS_FRAME?'':`<button id="like" class="${liked?'on':''}">${liked?'♥ Đã thích':'♡ Yêu thích'}</button><span class="vd-slot" data-sid="${esc(ID)}" data-author="${esc(S.tacgia_id||'')}" data-label="1"></span>`}<a class="btn alt" href="hanh-trinh.html?id=${encodeURIComponent(ID)}${IS_FRAME?'&type=tuongtac':''}">Hành trình độc giả</a><button id="share">↗ Chia sẻ</button>${IS_FRAME?'<button id="rptTT">⚑ Báo cáo</button>':`<button id="dots" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;left:auto;right:0"><button class="btn" id="rpt" style="background:var(--surface);color:var(--text);border-radius:0;width:100%;text-align:left">⚑ Báo cáo</button></div>`}</div></div></div>
 <div class="sec"><h2>Giới thiệu</h2>${S.gioithieu&&S.gioithieu.trim()?`<div class="intro">${esc(S.gioithieu)}</div>`:'<div class="intro dim">Không tìm thấy phần giới thiệu tác phẩm này.</div>'}</div>
-<div class="sec" id="journeys"><h2>Hành trình độc giả</h2><div class="journey-empty">Đang tải hành trình...</div></div>
 ${IS_FRAME?'':`<div class="sec"><div class="tbs"><button id="tCh" class="on" aria-label="Danh sách chương">${RPCmt.icon('list')}<span>Chương</span></button><button id="tCm" aria-label="Bình luận">${RPCmt.icon('bub')}<span>Bình luận</span></button></div><div id="pCh"><div class="chh"><h2>Danh sách chương (${CH.length} chương)</h2><div class="tools"><button id="ord"></button><input id="fq" placeholder="Tìm chương..." aria-label="Tìm chương"></div></div><div id="chl"></div></div><div id="pCm" class="cmbox" style="display:none"></div></div>
 <div class="sec" id="sim" style="display:none"><h2>Cùng thể loại</h2><div class="grid" id="simg"></div></div>`}`;
   if(!IS_FRAME)document.getElementById('like').onclick=toggleLike;
@@ -90,34 +89,6 @@ ${IS_FRAME?'':`<div class="sec"><div class="tbs"><button id="tCh" class="on" ari
     document.getElementById('fq').oninput=e=>{kw=stripVN(e.target.value.trim());shown=50;list()};
     list();cmTabs();
   }
-}
-function journeyDate(v){if(!v)return '';const d=typeof v.toDate==='function'?v.toDate():new Date(v);if(Number.isNaN(d.getTime()))return '';return d.toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'})}
-function renderJourneyLine(x){
- if(typeof x==='string')return `<div class="journey-line">${esc(x)}</div>`;
- if(!x||typeof x!=='object')return '';
- if(x.loai==='lua_chon'){
-  const effects=Array.isArray(x.tacDongChiSo)?x.tacDongChiSo:[];
-  return `<div class="journey-choice">Lựa chọn: ${esc(x.luaChon||x.luaChonDaChon||'')}</div>${effects.length?`<div class="journey-effect">${effects.map(z=>`${esc(z.ten||'Chỉ số')}: ${Number(z.thayDoi)>0?'+':''}${Number(z.thayDoi)||0} → ${Number(z.giaTri)||0}`).join(' · ')}</div>`:''}`;
- }
- const who=x.ai||x.nhanVat||x.nguoiNoi||'Lời kể',body=x.nd??x.noiDung??x.text??'';
- const choice=x.luaChon||x.luaChonDaChon||'';
- return `<div class="journey-line">${x.anh?`<img class="journey-avatar" src="${esc(x.anh)}" alt="">`:''}<b>${esc(who)}</b>${body!==''?`<br>${esc(body)}`:''}</div>${choice?`<div class="journey-choice">Lựa chọn: ${esc(choice)}</div>`:''}`;
-}
-async function loadJourneys(){
- const box=document.getElementById('journeys');if(!box)return;
- try{
-  const field=IS_FRAME?'tuongTacId':'truyenId';
-  const q=await db.collection('phienchoi').where(field,'==',ID).where('congkhai','==',true).limit(100).get();
-  const rows=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.congkhai===true&&(!IS_FRAME||x.loaiTacPham==='tuongtac')).sort((a,b)=>{
-   const ms=x=>{const v=x.ngayXuatBan;return v?.toMillis?v.toMillis():v?new Date(v).getTime():0};return ms(b)-ms(a);
-  });
-  if(!rows.length){box.innerHTML='<h2>Hành trình độc giả</h2><div class="journey-empty">Chưa có hành trình nào được xuất bản.</div>';return}
-  box.innerHTML='<h2>Hành trình độc giả</h2><div class="journey-list">'+rows.map(x=>{
-   const lines=Array.isArray(x.hanhTrinh)?x.hanhTrinh:[],player=x.tenNguoiChoi||'Độc giả ReadPen',date=journeyDate(x.ngayXuatBan),end=x.ketThuc==='an'?'Kết thúc ẩn':x.ketThuc==='thuong'?'Kết thúc thường':(x.ketThuc||'');
-   const stats=x.chiSoKetThuc&&typeof x.chiSoKetThuc==='object'?Object.entries(x.chiSoKetThuc).map(([key,val])=>`${esc(key)}: ${Number(val)}`).join(' · '):'';
-   return `<article class="journey-card"><b>${esc(player)}</b><div class="journey-meta">${date?`<span>${esc(date)}</span>`:''}${Number.isFinite(Number(x.soBuoc))?`<span>${Number(x.soBuoc)} bước</span>`:''}</div>${end?`<div class="journey-end">${esc(end)}</div>`:''}<div class="journey-lines">${lines.length?lines.map(renderJourneyLine).join(''):'<div class="dim">Bản chụp nội dung hành trình chưa có dữ liệu hiển thị.</div>'}</div>${stats?`<div class="journey-meta">Chỉ số cuối: ${stats}</div>`:''}</article>`;
-  }).join('')+'</div>';
- }catch(e){console.warn('phienchoi',e);box.innerHTML='<h2>Hành trình độc giả</h2><div class="journey-empty">Chưa tải được hành trình độc giả. Vui lòng thử tải lại trang.</div>'}
 }
 function reportInteractive(){
  if(!ME||!PROFILE||!PROFILE.daXacNhan18){needLogin(location.href);return}
