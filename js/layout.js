@@ -38,7 +38,8 @@ function paintAvatar(){
   $('#lo').onclick=async()=>{await auth.signOut();openLogin()};
 }
 async function penMenu(){
-  try{const d=(await db.collection('tacgia').doc(ME.uid).collection('pen').doc('tong').get()).data()||{},a=$('#mpen');if(a)a.textContent='Pen của tôi: '+((d.kiemDuoc||0)-(d.daDot||0))}catch(e){console.warn('pen',e)}
+  try{const d=(await db.collection('tacgia').doc(ME.uid).collection('pen').doc('tong').get()).data()||{},a=$('#mpen');if(a)a.textContent='Pen '+((d.kiemDuoc||0)-(d.daDot||0))}catch(e){console.warn('pen',e)}
+  try{const k=(await db.collection('ink').doc(ME.uid).get()).data()||{},a=$('#mpen');if(a)a.textContent=a.textContent.split('/')[0]+'/Ink '+(k.soDu||0)}catch(e){console.warn('ink',e)}
 }
 function modal(html){closeModal();const m=document.createElement('div');m.className='modal';m.id='modal';m.innerHTML=`<div class="mcard" role="dialog" aria-modal="true">${html}</div>`;document.body.appendChild(m);return m}
 function closeModal(){$('#modal')?.remove()}
