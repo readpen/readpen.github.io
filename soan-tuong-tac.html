@@ -41,7 +41,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
  <div class="box"><select id="mine"><option value="">Truyện mới</option></select>
-  <div class="row"><button class="b" data-a="undo">Bỏ thay đổi</button><button class="b" data-a="del" id="del" hidden>Xóa truyện</button></div>
+  <div class="row"><button class="b g" data-a="new">+ Truyện mới</button><button class="b" data-a="undo">Bỏ thay đổi</button><button class="b" data-a="del" id="del" hidden>Xóa truyện</button></div>
   <div class="row"><label style="cursor:pointer;display:flex;gap:10px;align-items:center"><img id="bia" alt="" width="60" height="90" style="object-fit:cover;border-radius:8px;background:#8883"><span class="b">Chọn ảnh bìa</span><input type="file" accept="image/jpeg,image/png,image/webp" data-k="bia" hidden></label></div>
   <small>Bìa: JPG, PNG, WebP; tối đa 5 MB; tối thiểu 200×300. Nên dùng ảnh dọc 2:3 có tên truyện, ảnh được cắt giữa về 600×900.</small>
   <div class="row"><input id="ten" maxlength="150" placeholder="Tên truyện"></div>
@@ -214,7 +214,7 @@ async function save(pub){
 const list={};
 async function open_(v){
  if(dirty&&!confirm('Bỏ thay đổi chưa lưu?')){$('mine').value=id||'';return}
- drop();id=v||null;d=v?copy(list[v]||blank()):blank();dirty=false;say('');draw();
+ drop();id=v||null;d=v?copy(list[v]||blank()):blank();$('mine').value=v||'';$('md').value='';$('goc').value='';chs=[];$('chs').innerHTML='';$('tu').open=$('dan').open=false;dirty=false;say('');draw();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i,j}=b.dataset;
  if(a==='save')return save();
@@ -226,6 +226,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}
  if(a==='copy'){const t=`Viết truyện tương tác tiếng Việt. Tên: ${d.ten}. Bối cảnh: ${d.boiCanh}. Nhân vật: ${d.nv.map(n=>n.ten).join(', ')}.\n${FMT}`;return navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt.'),()=>say('Trình duyệt không cho chép.'))}
  if(a==='tao')return fromStory();
+ if(a==='new'){open_('');return}
  if(a==='undo')return discard();
  if(a==='del')return remove();
  if(a==='addc')d.canh.push({id:newId(),tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]});
