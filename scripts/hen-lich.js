@@ -21,7 +21,8 @@ const { db, FV, TS } = require('./lib');
       const cu = await db.collection('tuongtac').where('truyenId', '==', x.truyenId).get();
       cu.docs.filter(o => o.id !== d.id && o.data().congkhai && o.data().chuongId === x.chuongId).forEach(o => b.update(o.ref, { congkhai: false }));
     }
-    b.update(d.ref, { congkhai: true, capNhatAt: x.lichAt, lichAt: FV.delete() });
+    if (x.truyenId && x.chuongId) b.set(db.collection('tt_dang').doc(x.truyenId + '_' + x.chuongId), { truyenId: x.truyenId, chuongId: x.chuongId, id: d.id, uid: x.tacgia_id });
+    b.update(d.ref, { daDang: true, congkhai: true, capNhatAt: x.lichAt, lichAt: FV.delete() });
     await b.commit(); console.log('đã đăng', d.ref.path);
   }
 })().then(() => process.exit(0)).catch(e => { console.error(e); process.exit(1); });
