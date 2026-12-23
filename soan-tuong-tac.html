@@ -31,28 +31,30 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media(max-width:768px){#acts.typing{display:none}}
 #tu{grid-column:1/-1;margin:0;border:2px solid #E9B35F}#tu summary{font-weight:700;font-size:16px;cursor:pointer}
 #dan{grid-column:1/-1;margin:0}#dan summary{font-weight:700;cursor:pointer}
-#st.ds>:not(.keep){display:none!important}
-#ds .it{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,#ddd)}#ds summary{font-weight:700;cursor:pointer}#ds h4{margin:12px 0 0;font-size:14px}
+.statrow{display:grid;grid-template-columns:1fr 1fr 82px 82px 34px;gap:6px;margin-top:8px;align-items:center}
+.rule-row{display:grid;grid-template-columns:minmax(90px,1fr) 62px 76px 34px;gap:6px;margin-top:6px;align-items:center}
+.rule-row select,.rule-row input,.statrow input{min-width:0;padding:7px!important;font-size:13px!important}
+.rule-box{margin:8px 0 12px;padding:10px;border:1px dashed var(--line,#bbb);border-radius:10px}
+.rule-title{font-size:12px;font-weight:700;margin-top:8px}
+@media(max-width:480px){.statrow{grid-template-columns:1fr 1fr 1fr 1fr 30px}.rule-row{grid-template-columns:minmax(80px,1fr) 54px 64px 30px}}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
-<div class="keep" style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
-<h1 class="keep">Studio tương tác</h1>
-<div class="keep" id="sub" style="grid-column:1/-1;display:flex;gap:8px"><button class="b g" data-a="view" data-v="st">✏️ Studio</button><button class="b" data-a="view" data-v="ds">📚 Danh sách truyện</button></div>
-<div class="keep" id="ds" style="grid-column:1/-1" hidden></div>
+<div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
+<h1>Studio tương tác</h1>
 <details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt → dán vào Gemini hoặc ChatGPT → chép kết quả vào ô “Dán kịch bản từ AI ngoài”.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
 <details class="box" id="dan"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
- <div class="box"><select id="mine" hidden><option value="">Truyện mới</option></select>
+ <div class="box"><select id="mine"><option value="">Truyện mới</option></select>
   <div class="row"><button class="b g" data-a="new">+ Truyện mới</button><button class="b" data-a="undo">Bỏ thay đổi</button><button class="b" data-a="del" id="del" hidden>Xóa truyện</button></div>
-  <div class="row"><input type="datetime-local" id="gio" aria-label="Giờ đăng"><button class="b" style="white-space:nowrap" data-a="sched" id="sched">Hẹn lịch</button></div><small id="lich"></small>
   <div class="row"><label style="cursor:pointer;display:flex;gap:10px;align-items:center"><img id="bia" alt="" width="60" height="90" style="object-fit:cover;border-radius:8px;background:#8883"><span class="b">Chọn ảnh bìa</span><input type="file" accept="image/jpeg,image/png,image/webp" data-k="bia" hidden></label></div>
   <small>Bìa: JPG, PNG, WebP; tối đa 5 MB; tối thiểu 200×300. Nên dùng ảnh dọc 2:3 có tên truyện, ảnh được cắt giữa về 600×900.</small>
   <div class="row"><input id="ten" maxlength="150" placeholder="Tên truyện"></div>
   <div class="row"><textarea id="bc" rows="3" maxlength="1000" placeholder="Bối cảnh mở đầu"></textarea></div></div>
  
  <div class="box"><b>Nhân vật</b><small style="display:block;margin-top:6px">Ảnh riêng: JPG, PNG, WebP; tối đa 5 MB mỗi ảnh; nên vuông từ 384×384, mặt ở giữa. 5 sắc thái nên cùng khung hình.</small><div id="nvs"></div><div class="row"><button class="b" data-a="addnv">Thêm nhân vật</button></div></div>
+ <div class="box"><b>🎮 Chỉ số người chơi</b><p><small>Khai báo các chỉ số riêng của truyện. Ví dụ: sinhLuc, tien, niemTin. Giá trị mặc định được khôi phục khi chơi lại.</small></p><div id="stats"></div><div class="row"><button class="b" data-a="addstat">+ Thêm chỉ số</button></div></div>
  
 </div>
 <div><div id="canh"></div><button class="b" data-a="addc">Thêm cảnh</button></div>
@@ -90,12 +92,12 @@ const mark=()=>{dirty=true;say('Chưa lưu.');clearTimeout(tm);tm=setTimeout(kee
 const broken=x=>x.canh.flatMap(c=>c.chon).filter(o=>!x.canh.some(c=>c.id===o.den)).length;
 const copy=o=>JSON.parse(JSON.stringify(o));
 let d,id,uid=null,dirty=false;
-const blank=()=>({ten:'',boiCanh:'',nv:[{ten:'Lan',bo:'nu1'}],canh:[{id:'c1',tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]}]});
+const blank=()=>({ten:'',boiCanh:'',nv:[{ten:'Lan',bo:'nu1'}],chiSo:[],canh:[{id:'c1',tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]}]});
 const opts=(a,v)=>a.map(([k,t])=>`<option value="${h(k)}"${k===v?' selected':''}>${h(t)}</option>`).join('');
+const statOpts=()=>[['','Chọn chỉ số'],...(d.chiSo||[]).map(x=>[x.ma,x.ten+' ('+x.ma+')'])];
+const condRows=(arr,ci,oi,type)=>`<div class="rule-title">${type==='dk'?'Điều kiện để chọn':type==='end'?'Điều kiện mở kết thúc ẩn':'Điều chỉnh chỉ số khi chọn'}</div>${(arr||[]).map((r,ri)=>`<div class="rule-row"><select data-k="${type}stat" data-i="${ci}" data-j="${oi}" data-r="${ri}">${opts(statOpts(),r.chiSo)}</select><select data-k="${type}op" data-i="${ci}" data-j="${oi}" data-r="${ri}">${opts((type==='dk'||type==='end'?[['>=','≥'],['>','>'],['<=','≤'],['<','<'],['==','=']]:[['+','+'],['-','−'],['=','=']]),r.phep)}</select><input type="number" data-k="${type}val" data-i="${ci}" data-j="${oi}" data-r="${ri}" value="${h(r.giaTri)}" aria-label="Giá trị"><button class="b" data-a="delrule" data-type="${type}" data-i="${ci}" data-j="${oi}" data-r="${ri}">×</button></div>`).join('')}<div class="row"><button class="b" data-a="addrule" data-type="${type}" data-i="${ci}" data-j="${oi}">+ ${type==='fx'?'Thêm hiệu ứng':'Thêm điều kiện'}</button></div>`;
 const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&&n.anh&&(n.anh[st]||n.anh.thuong);if(u)return `<img class="av" src="${h(u)}" alt="${h(ai+' '+ST[st][0])}">`;return `<span class="av" style="background:${n?BO[n.bo][1]:'#8883'}">${n?ST[st][1]:ai==='Bạn'?'🧑':'📖'}</span>`};
 function draw(){
- $('sched').textContent=d.lich?'Bỏ hẹn':'Hẹn lịch';$('gio').hidden=!!d.lich;$('sched').hidden=!!d.congkhai;$('gio').style.display=d.lich||d.congkhai?'none':'';
- $('lich').textContent=d.lich?'Sẽ đăng lúc '+new Date(d.lich).toLocaleString('vi-VN')+' (có thể trễ ít phút).':'';
  $('del').hidden=!id;if($('goc').value&&$('goc').value!==d.truyenId){$('goc').value='';chs=[];$('chs').innerHTML=''}
  $('pub').innerHTML=d.congkhai?'<span class="l">Gỡ xuống</span><span class="s"><i>⬇</i>Gỡ</span>':'<span class="l">Đăng truyện</span><span class="s"><i>⬆</i>Đăng</span>';
  if(d.biatruyen)$('bia').src=d.biatruyen;else $('bia').removeAttribute('src');$('ten').value=d.ten;$('bc').value=d.boiCanh;
@@ -103,7 +105,8 @@ function draw(){
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
  $('canh').innerHTML=d.canh.map((c,i)=>`<section class="box"><div class="row"><b style="flex:1">Cảnh ${h(c.id)}</b>${d.canh.length>1?`<button class="b" data-a="delc" data-i="${i}">Xóa cảnh</button>`:''}</div>
  ${c.tin.map((t,j)=>`<div class="line">${face(t.ai,t.st)}<div><div class="row" style="margin:0"><select data-k="ai" data-i="${i}" data-j="${j}">${opts(who,t.ai)}</select>${d.nv.some(n=>n.ten===t.ai)?`<select data-k="st" data-i="${i}" data-j="${j}">${opts(sts,t.st)}</select>`:''}<button class="b" data-a="delt" data-i="${i}" data-j="${j}" aria-label="Xóa tin">✕</button></div><div class="row"><textarea rows="2" data-k="nd" data-i="${i}" data-j="${j}" placeholder="Nội dung">${h(t.nd)}</textarea></div></div></div>`).join('')}
- ${c.chon.map((o,j)=>`<div class="row"><input data-k="cnd" data-i="${i}" data-j="${j}" value="${h(o.nd)}" placeholder="Lựa chọn"><select style="max-width:130px" data-k="den" data-i="${i}" data-j="${j}">${opts(ids,o.den)}</select><button class="b" data-a="delo" data-i="${i}" data-j="${j}" aria-label="Xóa lựa chọn">✕</button></div>`).join('')}
+ ${c.chon.map((o,j)=>`<div class="box" style="padding:9px;margin-top:10px"><div class="row" style="margin:0"><input data-k="cnd" data-i="${i}" data-j="${j}" value="${h(o.nd)}" placeholder="Nội dung lựa chọn"><select style="max-width:130px" data-k="den" data-i="${i}" data-j="${j}">${opts(ids,o.den)}</select><button class="b" data-a="delo" data-i="${i}" data-j="${j}" aria-label="Xóa lựa chọn">✕</button></div><div class="rule-box">${condRows(o.dk||[],i,j,'dk')}${condRows(o.hieuUng||[],i,j,'fx')}</div></div>`).join('')}
+ <div class="rule-box"><label><input type="checkbox" data-k="ketthucan" data-i="${i}" ${c.ketThucAn?'checked':''} style="width:auto"> <b>Kết thúc ẩn</b></label><small style="display:block">Chỉ mở khi người chơi thỏa mãn các điều kiện dưới đây.</small>${c.ketThucAn?condRows(c.dkKetThuc||[],i,-1,'end'):''}</div>
  <div class="row"><button class="b" data-a="addt" data-i="${i}">Thêm tin</button><button class="b" data-a="addo" data-i="${i}">Thêm lựa chọn</button></div></section>`).join('');
 }
 const say=m=>$('msg').textContent=m;
@@ -139,26 +142,25 @@ async function discard(){
  if(dirty&&!confirm('Bỏ mọi thay đổi chưa lưu?'))return;
  drop();d=id&&list[id]?copy(list[id]):blank();dirty=false;$('goc').value='';chs=[];$('chs').innerHTML='';say('Đã bỏ thay đổi.');draw();
 }
-async function remove(k=id){
- const x=list[k];if(!k||!confirm('Xóa hẳn “'+(x?.ten||d.ten)+'”? Không khôi phục được.'))return;
- const old=x?.biatruyen;
- try{await db.collection('tuongtac').doc(k).delete();
-  if(old?.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:k,uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
-  delete list[k];if(k===id){drop();id=null;d=blank();dirty=false;draw()}fill();say('Đã xóa.')}
- catch(e){alert('Chưa xóa được: '+e.message)}
+async function remove(){
+ if(!id||!confirm('Xóa hẳn truyện tương tác “'+d.ten+'”? Không khôi phục được.'))return;
+ const old=list[id]?.biatruyen,gone=id;
+ try{await db.collection('tuongtac').doc(gone).delete();
+  if(old?.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:gone,uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+  delete list[gone];$('mine').querySelector('option[value="'+gone+'"]')?.remove();drop();id=null;d=blank();dirty=false;$('mine').value='';say('Đã xóa.');draw()}
+ catch(e){say('Chưa xóa được: '+e.message)}
 }
 async function chapters(sid){
  chs=[];$('chs').innerHTML=sid?'Đang tải...':'';if(!sid)return;
  try{const q=await db.collection('khotruyen').doc(sid).collection('chuong').get();
-  chs=q.docs.map(c=>({cid:c.id,...c.data()})).filter(c=>(c.trangthaichuong||'da_xuat_ban')==='da_xuat_ban').sort((a,b)=>(a.thutu||0)-(b.thutu||0));
-  chs.forEach((c,i)=>c.so=i+1);
+  chs=q.docs.map(c=>c.data()).filter(c=>(c.trangthaichuong||'da_xuat_ban')==='da_xuat_ban').sort((a,b)=>(a.thutu||0)-(b.thutu||0));
   $('chs').innerHTML=chs.map((c,i)=>`<label class="row"><input type="checkbox" value="${i}" style="width:auto">${h(c.tenchuong||'Chương '+(i+1))}</label>`).join('')||'Truyện chưa có chương đã đăng.'}catch(e){$('chs').textContent='Không tải được chương.'}
 }
 function fromStory(){
  const sid=$('goc').value,g=stories[sid],pickd=[...$('chs').querySelectorAll('input:checked')].map(x=>chs[x.value]);
  if(!g||!pickd.length)return say('Chọn truyện và ít nhất 1 chương.');
  const text=pickd.map(c=>(c.tenchuong||'')+'\n'+new DOMParser().parseFromString(String(c.noidung||'').replace(/<\/p>|<br\s*\/?>/g,'\n'),'text/html').body.textContent).join('\n\n');
- if(id&&d.truyenId!==sid){id=null;d.congkhai=d.daDang=false;d.ngayDang='';d.lich=0;d.chuongId=''}d.truyenId=sid;if(!id||!d.chuongId){const f=pickd.reduce((a,b)=>b.so<a.so?b:a);d.chuongId=f.cid;d.chuongSo=f.so}d.ten=d.ten||g.tentruyen||'';d.boiCanh=d.boiCanh||g.gioithieu||'';d.biatruyen=d.biatruyen||g.biatruyen||'';mark();draw();
+ d.truyenId=sid;d.ten=d.ten||g.tentruyen||'';d.boiCanh=d.boiCanh||g.gioithieu||'';d.biatruyen=d.biatruyen||g.biatruyen||'';mark();draw();
  const t=`Dựa trên truyện dưới đây, hãy tự rút ra nhân vật, bối cảnh, mốc sự kiện rồi viết kịch bản truyện tương tác tiếng Việt, giữ đúng tính cách nhân vật, có ngã rẽ cho người chơi.\n${FMT}\n\nTRUYỆN: ${g.tentruyen}\n${text}\n\nHẾT TRUYỆN. Bây giờ hãy viết kịch bản ngay.\n${FMT}`;
  navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt ('+t.length.toLocaleString('vi-VN')+' ký tự). Dán vào AI ngoài.'),()=>say('Trình duyệt không cho chép.'));
 }
@@ -172,19 +174,27 @@ async function upload(){
   n.anh[k]=await send(n.anh[k],'nhandu_nhanvat');}}
 }
 const st=$('st');
-st.addEventListener('input',e=>{const x=e.target,{k,i,j}=x.dataset,v=x.value;
+st.addEventListener('input',e=>{const x=e.target,{k,i,j,r}=x.dataset,v=x.value;
  if(x.id==='ten')d.ten=v;else if(x.id==='bc')d.boiCanh=v;
  else if(k==='nd'||k==='st'||k==='ai')d.canh[i].tin[j][k]=v;
  else if(k==='cnd')d.canh[i].chon[j].nd=v;else if(k==='den')d.canh[i].chon[j].den=v;
- else if(k==='nvbo')d.nv[i].bo=v;else return;
+ else if(k==='nvbo')d.nv[i].bo=v;
+ else if(k==='statten')d.chiSo[i].ten=v;
+ else if(k==='statma'){const old=d.chiSo[i].ma,next=v.trim().replace(/[^a-zA-Z0-9_]/g,'');d.chiSo[i].ma=next;if(old!==next)d.canh.forEach(c=>{(c.dkKetThuc||[]).forEach(r=>{if(r.chiSo===old)r.chiSo=next});c.chon.forEach(o=>{(o.dk||[]).forEach(r=>{if(r.chiSo===old)r.chiSo=next});(o.hieuUng||[]).forEach(r=>{if(r.chiSo===old)r.chiSo=next})})})}
+ else if(k==='statmacdinh')d.chiSo[i].macDinh=Number(v||0);
+ else if(k==='statmax')d.chiSo[i].max=Number(v||0);
+ else if(['dkstat','dkop','dkval','fxstat','fxop','fxval','endstat','endop','endval'].includes(k)){
+  const type=k.startsWith('dk')?'dk':k.startsWith('fx')?'fx':'end',field=k.endsWith('stat')?'chiSo':k.endsWith('op')?'phep':'giaTri',arr=type==='end'?d.canh[i].dkKetThuc:(type==='dk'?d.canh[i].chon[j].dk:d.canh[i].chon[j].hieuUng);arr[r][field]=field==='giaTri'?Number(v||0):v;
+ } else return;
  mark();});
 st.addEventListener('change',e=>{const x=e.target,{k,i}=x.dataset;
+ if(k==='ketthucan'){d.canh[i].ketThucAn=x.checked;mark();draw();return}
  if(x.id==='mine')return open_(x.value);
  if(k==='file')return pick(x);
  if(k==='bia')return cover(x);
  if(x.id==='goc')return pickStory(x.value);
  if(k==='nvten'){const n=d.nv[i],v=x.value.trim();if(v&&!['Lời kể','Bạn'].includes(v)&&!d.nv.some(y=>y.ten===v)){d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten)t.ai=v}));n.ten=v;mark()}draw()}
- if(['ai','st','nvbo'].includes(k))draw();});
+ if(['ai','st','nvbo','dkstat','dkop','fxstat','fxop','endstat','endop','statma'].includes(k))draw();});
 const newId=()=>{let n=1;while(d.canh.some(c=>c.id==='c'+n))n++;return'c'+n};
 function parse(src){
  const nv=[...d.nv],canh=[];let c;
@@ -200,64 +210,33 @@ function parse(src){
   c.tin.push({ai,st:k,nd:m[3]});}
  return canh.length?{nv,canh}:null;
 }
-function play(cid,k){
- const p=$('play'),c=d.canh.find(c=>c.id===cid);p.hidden=false;
- const shown=c?c.tin.slice(0,k):[];
- p.innerHTML=`<div><button class="b" data-p="x">Đóng</button><h2>${h(d.ten||'Chơi thử')}</h2>${cid===d.canh[0].id?`<p>${h(d.boiCanh)}</p>`:''}
+function play(cid,k,ps){
+ const p=$('play'),c=d.canh.find(c=>c.id===cid);if(!ps)ps=Object.fromEntries((d.chiSo||[]).map(x=>[x.ma,Number(x.macDinh??0)]));p.hidden=false;
+ const test=arr=>(arr||[]).every(r=>{const v=Number(ps[r.chiSo]??0),n=Number(r.giaTri??0);return r.phep==='>='?v>=n:r.phep==='>'?v>n:r.phep==='<='?v<=n:r.phep==='<'?v<n:r.phep==='=='?v===n:false});
+ const can=o=>{const target=d.canh.find(x=>x.id===o.den);return test(o.dk)&&!!target&&(!target.ketThucAn||test(target.dkKetThuc))};
+ const effect=arr=>(arr||[]).forEach(r=>{const def=(d.chiSo||[]).find(x=>x.ma===r.chiSo);if(!def)return;let v=Number(ps[r.chiSo]??0),n=Number(r.giaTri??0);v=r.phep==='+'?v+n:r.phep==='-'?v-n:n;ps[r.chiSo]=Math.max(Number(def.min??0),Math.min(Number(def.max??100),v))});
+ const shown=c?c.tin.slice(0,k):[],choices=(c?.chon||[]).filter(can);
+ const status=(d.chiSo||[]).length?`<div class="box"><b>Chỉ số</b>${d.chiSo.map(x=>`<div>${h(x.ten)}: <b>${Number(ps[x.ma]??0)}</b></div>`).join('')}</div>`:'';
+ p.innerHTML=`<div><button class="b" data-p="x">Đóng</button><h2>${h(d.ten||'Chơi thử')}</h2>${cid===d.canh[0].id?`<p>${h(d.boiCanh)}</p>`:''}${status}
  ${!c?`<p>Chưa có cảnh “${h(cid)}”.</p>`:shown.map(t=>`<div class="line">${face(t.ai,t.st)}<div class="say"><b>${h(t.ai)}</b><br>${h(t.nd)}</div></div>`).join('')}
- <div class="row" style="flex-wrap:wrap">${c&&k<c.tin.length?`<button class="b g" data-p="n">Tiếp</button>`:c&&c.chon.length?c.chon.map(o=>`<button class="b g" data-c="${h(o.den)}">${h(o.nd)}</button>`).join(''):'<b>Hết truyện</b>'}</div></div>`;
- p.onclick=e=>{const b=e.target.dataset;if(b.p==='x')p.hidden=true;else if(b.p==='n')play(cid,k+1);else if(b.c!==undefined)play(b.c,1)};
+ <div class="row" style="flex-wrap:wrap">${c&&k<c.tin.length?`<button class="b g" data-p="n">Tiếp</button>`:choices.length?choices.map((o,j)=>`<button class="b g" data-c="${h(o.den)}" data-choice="${j}">${h(o.nd)}</button>`).join(''):c?.chon?.length?'<small>Chưa đủ điều kiện cho lựa chọn nào.</small>':'<b>Hết truyện</b>'}</div></div>`;
+ p.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.p==='x')p.hidden=true;else if(x.p==='n')play(cid,k+1,ps);else if(x.c!==undefined){const o=choices[Number(x.choice)];if(!o||o.den!==x.c)return;effect(o.hieuUng);play(x.c,1,ps)}};
  p.scrollTop=p.scrollHeight;
 }
 async function save(pub){
  if(!uid)return needLogin('soan-tuong-tac.html');
  if(!d.ten.trim())return say('Nhập tên truyện trước khi lưu.');
- let slot='',phien=0;
- if(!id&&d.truyenId){if(!d.chuongId)return say('Hãy chọn chương rồi bấm Chép prompt để gắn chương.');
-  for(let n=1;n<=MAXP&&!slot;n++){const k=d.truyenId+'_'+d.chuongId+'_'+n;if(!list[k]){slot=k;phien=n}}
-  if(!slot||same().length>=MAXP)return say('Chương này đã đủ '+MAXP+' phiên. Hãy xóa bớt một phiên.')}
- const col=db.collection('tuongtac'),ref=id?col.doc(id):slot?col.doc(slot):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
- const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now,chuongId:d.chuongId||'',chuongSo:d.chuongSo||0,ngayDang:d.ngayDang||'',lichAt:d.lich?firebase.firestore.Timestamp.fromMillis(d.lich):firebase.firestore.FieldValue.delete()};
+ if((d.chiSo||[]).some(x=>!x.ma||!x.ten)||new Set((d.chiSo||[]).map(x=>x.ma)).size!==(d.chiSo||[]).length)return say('Tên và mã chỉ số phải có, mã không được trùng.');
+ if(d.canh[0]?.ketThucAn)return say('Cảnh đầu tiên không thể là kết thúc ẩn.');
+ const keys=new Set((d.chiSo||[]).map(x=>x.ma));for(const c of d.canh){if(c.ketThucAn&&!(c.dkKetThuc||[]).length)return say('Kết thúc ẩn ở '+c.id+' cần ít nhất một điều kiện.');if(c.ketThucAn&&c.chon.length)return say('Cảnh kết thúc ẩn '+c.id+' không nên có lựa chọn đi tiếp.');for(const r of c.dkKetThuc||[])if(!keys.has(r.chiSo))return say('Điều kiện kết thúc ẩn ở '+c.id+' chưa hợp lệ.');for(const o of c.chon){if((o.dk||[]).some(x=>!keys.has(x.chiSo))||(o.hieuUng||[]).some(x=>!keys.has(x.chiSo)))return say('Có điều kiện/hiệu ứng chưa chọn chỉ số hợp lệ.')}}
+ const col=db.collection('tuongtac'),ref=id?col.doc(id):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
+ const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,chiSo:d.chiSo||[],canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now};
  say('Đang lưu...');
- try{const old=list[id]?.biatruyen,was=!!list[id]?.congkhai;await upload();data.daDang=data.congkhai||!!list[id]?.daDang;if(phien)data.phien=phien;data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';const bt=db.batch(),live=data.congkhai&&!was,others=live&&data.truyenId?same().filter(([k,x])=>x.congkhai):[];
-  bt.set(ref,id?data:{...data,ngayTao:now},{merge:true});
-  if(!data.truyenId&&!d.daDang&&(live||d.lich))bt.set(db.collection('tt_ngay').doc(uid+'_'+data.ngayDang),{ids:firebase.firestore.FieldValue.arrayUnion(ref.id)},{merge:true});
-  if(live&&data.truyenId)bt.set(db.collection('tt_dang').doc(data.truyenId+'_'+data.chuongId),{truyenId:data.truyenId,chuongId:data.chuongId,id:ref.id,uid});
-  others.forEach(([k])=>bt.update(col.doc(k),{congkhai:false}));
-  await bt.commit();others.forEach(([k,x])=>x.congkhai=false);if(!id)id=ref.id;d.congkhai=data.congkhai;d.daDang=data.daDang;
-  if(old&&old!==data.biatruyen&&old.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:id,uid,lyDo:'thay_bia',taoAt:now}).catch(()=>{});dirty=false;drop();list[id]=copy(d);fill();draw();const n=broken(d);say('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(n?'. Còn '+n+' lựa chọn chưa nối cảnh.':'.'))}
- catch(e){say(e.code==='permission-denied'?'Máy chủ từ chối ['+(data.congkhai?'đăng':data.lichAt&&d.lich?'hẹn':'lưu nháp')+' · '+(data.truyenId?'theo chương':'truyện khung')+' · '+(list[id]?'đã lưu':'mới')+']. Kiểm tra Rules, hoặc đã hết lượt trong ngày.':'Chưa lưu được: '+e.message)}
+ try{const old=list[id]?.biatruyen;await upload();data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';await ref.set(id?data:{...data,ngayTao:now},{merge:true});if(!id){id=ref.id;$('mine').add(new Option(data.ten,id,true,true))}d.congkhai=data.congkhai;
+  if(old&&old!==data.biatruyen&&old.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:id,uid,lyDo:'thay_bia',taoAt:now}).catch(()=>{});dirty=false;drop();list[id]=copy(d);draw();const n=broken(d);say('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(n?'. Còn '+n+' lựa chọn chưa nối cảnh.':'.'))}
+ catch(e){say(e.code==='permission-denied'?'Chưa lưu được: kiểm tra đã đăng Rules mới chưa.':'Chưa lưu được: '+e.message)}
 }
 const list={};
-const day=ms=>new Date(ms+7*3600e3).toISOString().slice(0,10).replace(/-/g,'');
-let MAXP=10,MAXK=5;
-const same=()=>Object.entries(list).filter(([k,x])=>k!==id&&x.truyenId===d.truyenId&&(x.chuongId||'')===(d.chuongId||''));
-function ready(){
- if(d.canh.some(c=>!c.tin.some(t=>t.nd.trim())||c.chon.some(o=>!o.nd.trim()))||broken(d))return say('Chưa đăng được: có cảnh trống hoặc lựa chọn chưa nối.'),false;
- if(d.truyenId&&!d.chuongId)return say('Hãy chọn chương trong khối “Tạo từ truyện chữ” rồi bấm Chép prompt để gắn chương.'),false;
- return true;
-}
-function fill(){
- const m=$('mine'),groups={};m.length=1;m.querySelectorAll('optgroup').forEach(g=>g.remove());
- Object.entries(list).sort((a,b)=>(a[1].chuongSo||0)-(b[1].chuongSo||0)).forEach(([k,x])=>{
-  const name=!x.truyenId?'Truyện khung':(stories[x.truyenId]?.tentruyen||'Truyện chữ')+(x.chuongSo?' › Chương '+x.chuongSo:' › Chưa gắn chương');
-  (groups[name]??=m.appendChild(Object.assign(document.createElement('optgroup'),{label:name}))).appendChild(new Option((x.congkhai?'● ':x.lich?'⏰ ':'')+x.ten,k))});
- m.value=id||'';tree();
-}
-function view(v){
- st.classList.toggle('ds',v==='ds');$('ds').hidden=v!=='ds';
- $('sub').querySelectorAll('button').forEach(b=>b.classList.toggle('g',b.dataset.v===v));scrollTo(0,0);
-}
-function tree(){
- const g={};
- Object.entries(list).forEach(([k,x])=>(g[x.truyenId||'']??=[]).push([k,x]));
- const row=([k,x])=>`<div class="it"><span style="flex:1;min-width:150px">${h(x.ten)}<br><small>${x.congkhai?'● Đang đăng':x.lich?'⏰ Hẹn '+new Date(x.lich).toLocaleString('vi-VN'):'Bản nháp'}</small></span><button class="b" data-a="edit" data-k="${k}">Sửa</button>${x.congkhai?`<a class="b" style="text-decoration:none" href="choi-tuong-tac.html?id=${k}">Chơi</a>`:''}<button class="b" data-a="rm" data-k="${k}">Xóa</button></div>`;
- $('ds').innerHTML='<p><button class="b g" data-a="new">+ Truyện mới</button></p>'+(Object.entries(g).map(([t,a])=>{
-  a.sort((p,q)=>(p[1].chuongSo||0)-(q[1].chuongSo||0));
-  const ch={};a.forEach(e=>(ch[e[1].chuongSo||0]??=[]).push(e));
-  const body=t?Object.entries(ch).map(([n,v])=>`<h4>${+n?'Chương '+n:'Chưa gắn chương'} · ${v.length}/${MAXP} phiên</h4>${v.map(row).join('')}`).join(''):a.map(row).join('');
-  return `<details class="box" open><summary>${h(t?stories[t]?.tentruyen||'Truyện chữ':'Truyện khung')} (${a.length})</summary>${body}</details>`}).join('')||'<p>Chưa có truyện nào được lưu.</p>');
-}
 async function open_(v){
  if(dirty&&!confirm('Bỏ thay đổi chưa lưu?')){$('mine').value=id||'';return}
  drop();id=v||null;d=v?copy(list[v]||blank()):blank();$('mine').value=v||'';$('md').value='';$('goc').value='';chs=[];$('chs').innerHTML='';$('tu').open=$('dan').open=false;dirty=false;say('');draw();
@@ -265,22 +244,18 @@ async function open_(v){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i,j}=b.dataset;
  if(a==='save')return save();
  if(a==='pub'){if(d.congkhai)return save(false);
-  if(!ready())return;
-  if(!confirm(d.truyenId?'Đăng phiên này? Phiên đang đăng của cùng chương sẽ được gỡ xuống.':'Đăng truyện cho mọi người chơi?'))return;
-  if(!d.daDang)d.ngayDang=day(Date.now());d.lich=0;return save(true)}
- if(a==='sched'){if(d.lich){d.lich=0;if(!d.daDang)d.ngayDang='';return save(false)}
-  const t=new Date($('gio').value).getTime();if(!(t>Date.now()))return say('Chọn ngày giờ ở tương lai.');
-  if(!ready()||!d.ten.trim())return;
-  d.lich=t;if(!d.daDang)d.ngayDang=day(t);return save(false)}if(a==='play')return play(d.canh[0].id,1);
+  if(d.canh.some(c=>!c.tin.some(t=>t.nd.trim())||c.chon.some(o=>!o.nd.trim()))||broken(d))return say('Chưa đăng được: có cảnh trống hoặc lựa chọn chưa nối.');
+  if(!confirm('Đăng truyện cho mọi người chơi?'))return;return save(true)}if(a==='play')return play(d.canh[0].id,1);
+ if(a==='addstat'){let n=d.chiSo.length+1;d.chiSo.push({ma:'chiSo'+n,ten:'Chỉ số '+n,macDinh:0,min:0,max:100})}
+ if(a==='delstat'){const key=d.chiSo[i]?.ma;d.chiSo.splice(i,1);d.canh.forEach(c=>{c.dkKetThuc=(c.dkKetThuc||[]).filter(x=>x.chiSo!==key);c.chon.forEach(o=>{o.dk=(o.dk||[]).filter(x=>x.chiSo!==key);o.hieuUng=(o.hieuUng||[]).filter(x=>x.chiSo!==key)})})}
+ if(a==='addrule'){const type=b.dataset.type,arr=type==='end'?(d.canh[i].dkKetThuc??=[]):(type==='dk'?(d.canh[i].chon[j].dk??=[]):(d.canh[i].chon[j].hieuUng??=[]));arr.push({chiSo:d.chiSo[0]?.ma||'',phep:type==='fx'?'+':'>=',giaTri:0})}
+ if(a==='delrule'){const type=b.dataset.type,r=Number(b.dataset.r),arr=type==='end'?d.canh[i].dkKetThuc:(type==='dk'?d.canh[i].chon[j].dk:d.canh[i].chon[j].hieuUng);arr.splice(r,1)}
  if(a==='addnv'){let n=d.nv.length+1;while(d.nv.some(x=>x.ten==='Nhân vật '+n))n++;d.nv.push({ten:'Nhân vật '+n,bo:Object.keys(BO)[d.nv.length%6]})}
  if(a==='own')d.nv[i].bo='rieng';
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}
  if(a==='copy'){const t=`Viết truyện tương tác tiếng Việt. Tên: ${d.ten}. Bối cảnh: ${d.boiCanh}. Nhân vật: ${d.nv.map(n=>n.ten).join(', ')}.\n${FMT}`;return navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt.'),()=>say('Trình duyệt không cho chép.'))}
  if(a==='tao')return fromStory();
- if(a==='view')return view(b.dataset.v);
- if(a==='new'){open_('').then(()=>{if(!id)view('st')});return}
- if(a==='edit'){const k=b.dataset.k;(k===id?Promise.resolve():open_(k)).then(()=>{if(id===k)view('st')});return}
- if(a==='rm')return remove(b.dataset.k);
+ if(a==='new'){open_('');return}
  if(a==='undo')return discard();
  if(a==='del')return remove();
  if(a==='addc')d.canh.push({id:newId(),tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]});
@@ -292,17 +267,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='md'){const r=parse($('md').value);if(!r)return say('Không thấy cảnh nào (cần dòng bắt đầu bằng ##).');if(!confirm('Thấy '+r.canh.length+' cảnh, '+r.nv.length+' nhân vật, '+broken(r)+' lựa chọn chưa nối cảnh. Thay toàn bộ cảnh hiện có?'))return;Object.assign(d,r)}
  mark();draw();});
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-d=blank();draw();tree();
+d=blank();draw();
 // Ẩn thanh nút khi đang gõ trên điện thoại
 const typing=e=>e.target.matches('textarea,input:not([type=file])');
 st.addEventListener('focusin',e=>{if(typing(e))$('acts').classList.add('typing')});
 st.addEventListener('focusout',e=>{if(typing(e))$('acts').classList.remove('typing')});
 firebase.auth().onAuthStateChanged(async u=>{
  uid=u?u.uid:null;$('mine').length=1;if(!u)return;
- try{const c=(await db.collection('caidat').doc('tuongtac').get()).data()||{};MAXP=c.soPhien??10;MAXK=c.soKhungNgay??5}catch(e){}
- try{(await db.collection('tuongtac').where('tacgia_id','==',uid).limit(200).get()).forEach(s=>{const x=s.data();list[s.id]={...blank(),...x,lich:x.lichAt?.toMillis()||0}});
-  (await db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()).forEach(x=>stories[x.id]=x.data());fill()}catch(e){console.warn(e)}
- try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&!dirty&&(!x.uid||x.uid===uid)){id=list[x.id]?x.id:null;d=x.d;$('mine').value=id||'';draw();mark();say('Đã khôi phục bản chưa lưu.')}}catch(e){}
+ try{(await db.collection('tuongtac').where('tacgia_id','==',uid).limit(20).get()).forEach(s=>{list[s.id]={...blank(),...s.data()};$('mine').add(new Option(s.data().ten,s.id))})}catch(e){console.warn(e)}
+ try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&!dirty&&(!x.uid||x.uid===uid)){id=x.id;d=x.d;$('mine').value=id||'';draw();mark();say('Đã khôi phục bản chưa lưu.')}}catch(e){}
 });
 addEventListener('pagehide',()=>{if(dirty)keep()});
 })();
