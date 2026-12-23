@@ -53,7 +53,7 @@ async function load(t){
 }
 function paint(){
   const rows=cur.rows.filter(r=>!r._x).slice(0,MAX),n=g('note');
-  g('grid').innerHTML=rows.slice(0,shown).map(s=>tab==='tuongtac'?`<a class="tt" href="choi-tuong-tac.html?${s.truyenId?'truyen='+encodeURIComponent(s.truyenId):'id='+encodeURIComponent(s.id)}"><div>${s.biatruyen?`<img src="${esc(s.biatruyen)}" alt="" style="width:100%;height:100%;object-fit:cover">`:esc(s.ten)}</div><b>${esc(s.ten)}</b></a>`:cardHtml({...s,pen:PEN[s.id]},s.au)).join('');
+  g('grid').innerHTML=rows.slice(0,shown).map(s=>tab==='tuongtac'?`<a class="tt" href="truyen.html?id=${encodeURIComponent(s.truyenId||s.id)}${s.truyenId?'':'&type=tuongtac'}"><div>${s.biatruyen?`<img src="${esc(s.biatruyen)}" alt="" style="width:100%;height:100%;object-fit:cover">`:esc(s.ten)}</div><b>${esc(s.ten)}</b></a>`:cardHtml({...s,pen:PEN[s.id]},s.au)).join('');
   n.style.display=rows.length?'none':'block';n.textContent='Chưa có truyện nào.';
   g('more').innerHTML=rows.length>shown?'<button class="more" id="mr">Xem thêm</button>':'';
   const m=g('mr');if(m)m.onclick=()=>{shown+=PER;show()};

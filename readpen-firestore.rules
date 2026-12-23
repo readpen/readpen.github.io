@@ -707,6 +707,16 @@ service cloud.firestore {
         );
     }
 
+    // ================= HÀNH TRÌNH ĐỘC GIẢ ĐÃ XUẤT BẢN =================
+    // Chỉ đọc được phiên đã công khai; chủ phiên và nhân sự quản trị
+    // có thể đọc phiên riêng để tự kiểm tra. Việc tạo/sửa/xóa sẽ do
+    // cơ chế xuất bản an toàn được triển khai riêng, không ghi từ trình duyệt.
+    match /phienchoi/{id} {
+      allow read: if resource.data.congkhai == true
+        || (signedIn() && (resource.data.uid == request.auth.uid || isStaff()));
+      allow create, update, delete: if false;
+    }
+
     // ================= INK: số dư chỉ chủ web (và máy chủ) ghi =================
     match /ink/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isChuWeb());

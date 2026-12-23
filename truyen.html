@@ -20,6 +20,7 @@
 .more{display:block;margin:12px auto;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:9px 20px;color:var(--ink);font-weight:600}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1a1a1a;color:#fff;padding:10px 18px;border-radius:999px;font-size:13px;z-index:200}
 .rp label{display:block;text-align:left;margin:6px 0;font-size:14px}.rp textarea{width:100%;padding:10px;border:1px solid var(--input-line);border-radius:10px;font:inherit;margin:6px 0}
+.journey-list{display:grid;gap:12px}.journey-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px 16px}.journey-meta{display:flex;gap:8px;flex-wrap:wrap;align-items:center;color:var(--mute);font-size:12px;margin:5px 0 10px}.journey-end{font-size:13px;color:var(--text2);margin:6px 0}.journey-lines{border-top:1px solid var(--line2);padding-top:10px;margin-top:10px}.journey-line{font:14px/1.65 'Noto Serif',serif;white-space:pre-wrap;margin:8px 0}.journey-line b{font-family:'Be Vietnam Pro',sans-serif;font-size:12px}.journey-choice{margin:8px 0;padding:8px 10px;border-left:3px solid var(--gold);background:var(--surface2);font-size:13px}.journey-empty{background:var(--surface);border-radius:12px;padding:14px;color:var(--mute);font-size:14px}
 @media(max-width:768px){.top{flex-direction:column;align-items:center;text-align:center}.top .cv{width:62%;max-width:240px}.inf h1{font-size:23px}.sm{justify-content:center}.chh input{width:120px}}
 </style></head>
 <body><header id="hd"></header>
@@ -31,22 +32,36 @@
 <script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=10"></script><script src="js/vinhdanh.js?v=1"></script><script src="js/binhluan.js?v=1"></script>
 <script>
 mountLayout();
-const ID=new URLSearchParams(location.search).get('id'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment;
-let S=null,CH=[],authorName=null,liked=false,desc=true,shown=50,kw='',resume=null;
+const PARAMS=new URLSearchParams(location.search),ID=PARAMS.get('id'),TYPE=PARAMS.get('type'),app=document.getElementById('app'),inc=firebase.firestore.FieldValue.increment;
+let S=null,CH=[],TT=null,IS_FRAME=false,authorName=null,liked=false,desc=true,shown=50,kw='',resume=null;
 const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),2200)};
 const notFound=m=>app.innerHTML=`<div class="msg">${m}<br><br><a class="btn" href="index.html">Về Trang chủ</a></div>`;
 const cname=c=>String(c.tenchuong||'').replace(/^\s*Chương\s*\d+\s*[:.\-–—]?\s*/i,'')||c.tenchuong||'';
 async function init(){
-  if(!ID)return notFound('Không tìm thấy truyện này.');
+  if(!ID)return notFound('Không tìm thấy tác phẩm này.');
   try{
-    const d=await db.collection('khotruyen').doc(ID).get();
-    if(!d.exists||d.data().congkhai!==true&&!(ME&&(d.data().tacgia_id===ME.uid||isStaff())))return notFound('Không tìm thấy truyện này.');
-    S={id:d.id,...d.data()};document.title=S.tentruyen+' - ReadPen';
-    const now=Date.now();
-    const cs=await db.collection('khotruyen').doc(ID).collection('chuong').orderBy('thutu').get();
-    CH=cs.docs.map(x=>({id:x.id,...x.data()})).filter(c=>!c.trangthaichuong||c.trangthaichuong==='da_xuat_ban'||(c.trangthaichuong==='len_lich'&&c.lichxuatban&&c.lichxuatban.toMillis()<=now));
+    if(TYPE==='tuongtac'){
+      // Truyện khung độc lập: ID trên URL chính là ID tài liệu trong collection tuongtac.
+      const t=await db.collection('tuongtac').doc(ID).get();
+      if(!t.exists||t.data().congkhai!==true&&!(ME&&(t.data().tacgia_id===ME.uid||isStaff())))return notFound('Không tìm thấy tác phẩm này.');
+      TT={id:t.id,...t.data()};IS_FRAME=true;
+      S={id:t.id,tentruyen:TT.ten||'Truyện tương tác',gioithieu:TT.boiCanh||'',biatruyen:TT.biatruyen||'',tacgia_id:TT.tacgia_id||'',theloai:'Truyện tương tác',trangthai:TT.congkhai?'Đang đăng':'Bản riêng',luotDoc:0,luotThich:0};
+    }else{
+      const d=await db.collection('khotruyen').doc(ID).get();
+      if(!d.exists||d.data().congkhai!==true&&!(ME&&(d.data().tacgia_id===ME.uid||isStaff())))return notFound('Không tìm thấy tác phẩm này.');
+      S={id:d.id,...d.data()};IS_FRAME=false;
+      const now=Date.now();
+      const cs=await db.collection('khotruyen').doc(ID).collection('chuong').orderBy('thutu').get();
+      CH=cs.docs.map(x=>({id:x.id,...x.data()})).filter(c=>!c.trangthaichuong||c.trangthaichuong==='da_xuat_ban'||(c.trangthaichuong==='len_lich'&&c.lichxuatban&&c.lichxuatban.toMillis()<=now));
+      try{
+        const q=await db.collection('tuongtac').where('truyenId','==',ID).where('congkhai','==',true).limit(1).get();
+        TT=q.empty?null:{id:q.docs[0].id,...q.docs[0].data()};
+      }catch(e){console.warn('Không tải được bản tương tác của truyện:',e)}
+    }
+    document.title=S.tentruyen+' - ReadPen';
     if(S.tacgia_id){try{const a=await db.collection('tacgia').doc(S.tacgia_id).get();authorName=a.exists?a.data().butdanh:null}catch(e){}}
-    await userState();render();similar();
+    if(!IS_FRAME)await userState();else{liked=false;resume=null}
+    render();loadJourneys();if(!IS_FRAME)similar();
   }catch(e){console.error(e);app.innerHTML='<div class="msg">Không tải được. <button class="btn" onclick="init()">Thử lại</button></div>'}
 }
 async function userState(){
@@ -61,22 +76,65 @@ function resumeInfo(){
 }
 function render(){
   const r=resumeInfo(),first=CH[0],link=c=>`doc.html?id=${encodeURIComponent(ID)}&c=${encodeURIComponent(c.id)}`;
-  app.innerHTML=`<div class="top"><div class="cv">${coverHtml(S.tentruyen,S.biatruyen)}<div class="act">${first?`<a class="btn" href="${link(first)}&s=0">${r&&r.done?'Đọc lại từ đầu':'Đọc từ đầu'}</a>`:''}${r&&!r.done?`<a class="btn alt" href="${link(r.c)}">Đọc tiếp · Chương ${r.n} · ${r.pct}%</a>`:''}</div></div>
+  const play=TT?`<a class="btn alt ttb" href="choi-tuong-tac.html?id=${encodeURIComponent(TT.id)}">Bước vào câu chuyện</a>`:'';
+  app.innerHTML=`<div class="top"><div class="cv">${coverHtml(S.tentruyen,S.biatruyen)}<div class="act">${IS_FRAME?play:`${first?`<a class="btn" href="${link(first)}&s=0">${r&&r.done?'Đọc lại từ đầu':'Đọc từ đầu'}</a>`:''}${r&&!r.done?`<a class="btn alt" href="${link(r.c)}">Đọc tiếp · Chương ${r.n} · ${r.pct}%</a>`:''}${play}`}</div></div>
 <div class="inf"><h1>${esc(S.tentruyen)}</h1>${S.tacgia_id&&authorName?`<a class="au" href="ho-so.html?u=${encodeURIComponent(S.tacgia_id)}">${esc(authorName)}</a>`:'<span class="au dim">Không xác định</span>'}
-<p>Thể loại: ${esc(S.theloai||'')} - Trạng thái: ${esc(S.trangthai||'')} - Số chương: ${CH.length} chương</p><p>Lượt đọc: <b id="ld">${fmtNum(S.luotDoc||0)}</b> - Yêu thích: <b id="lt">${fmtNum(S.luotThich||0)}</b></p>
-<div class="sm"><button id="like" class="${liked?'on':''}">${liked?'♥ Đã thích':'♡ Yêu thích'}</button><span class="vd-slot" data-sid="${esc(ID)}" data-author="${esc(S.tacgia_id||'')}" data-label="1"></span><button id="share">↗ Chia sẻ</button><button id="dots" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;left:auto;right:0"><button class="btn" id="rpt" style="background:var(--surface);color:var(--text);border-radius:0;width:100%;text-align:left">⚑ Báo cáo</button></div></div></div></div>
+<p>Thể loại: ${esc(S.theloai||'Truyện tương tác')} - Trạng thái: ${esc(S.trangthai||'')} ${IS_FRAME?'':'- Số chương: '+CH.length+' chương'}</p>${IS_FRAME?'':`<p>Lượt đọc: <b id="ld">${fmtNum(S.luotDoc||0)}</b> - Yêu thích: <b id="lt">${fmtNum(S.luotThich||0)}</b></p>`}
+<div class="sm">${IS_FRAME?'':`<button id="like" class="${liked?'on':''}">${liked?'♥ Đã thích':'♡ Yêu thích'}</button><span class="vd-slot" data-sid="${esc(ID)}" data-author="${esc(S.tacgia_id||'')}" data-label="1"></span>`}<button id="share">↗ Chia sẻ</button>${IS_FRAME?'<button id="rptTT">⚑ Báo cáo</button>':`<button id="dots" aria-label="Thêm">⋯</button><div class="pop" id="dm" style="top:100%;left:auto;right:0"><button class="btn" id="rpt" style="background:var(--surface);color:var(--text);border-radius:0;width:100%;text-align:left">⚑ Báo cáo</button></div>`}</div></div></div>
 <div class="sec"><h2>Giới thiệu</h2>${S.gioithieu&&S.gioithieu.trim()?`<div class="intro">${esc(S.gioithieu)}</div>`:'<div class="intro dim">Không tìm thấy phần giới thiệu tác phẩm này.</div>'}</div>
-<div class="sec"><div class="tbs"><button id="tCh" class="on" aria-label="Danh sách chương">${RPCmt.icon('list')}<span>Chương</span></button><button id="tCm" aria-label="Bình luận">${RPCmt.icon('bub')}<span>Bình luận</span></button></div><div id="pCh"><div class="chh"><h2>Danh sách chương (${CH.length} chương)</h2><div class="tools"><button id="ord"></button><input id="fq" placeholder="Tìm chương..." aria-label="Tìm chương"></div></div><div id="chl"></div></div><div id="pCm" class="cmbox" style="display:none"></div></div>
-<div class="sec" id="sim" style="display:none"><h2>Cùng thể loại</h2><div class="grid" id="simg"></div></div>`;
-  document.getElementById('like').onclick=toggleLike;
-  db.collection('tuongtac').where('truyenId','==',ID).where('congkhai','==',true).limit(1).get().then(q=>{const b=app.querySelector('.act');if(q.empty||!b||b.querySelector('.ttb'))return;b.insertAdjacentHTML('beforeend',`<a class="btn alt ttb" href="choi-tuong-tac.html?truyen=${encodeURIComponent(ID)}">Bước vào câu chuyện</a>`)}).catch(e=>console.warn(e));
-  document.getElementById('share').onclick=()=>{navigator.clipboard.writeText(location.origin+location.pathname+'?id='+encodeURIComponent(ID)).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'))};
-  document.getElementById('dots').onclick=e=>{e.stopPropagation();document.getElementById('dm').classList.toggle('open')};
-  document.getElementById('rpt').onclick=report;
-  document.getElementById('ord').onclick=()=>{desc=!desc;shown=50;list()};
-  document.getElementById('fq').oninput=e=>{kw=stripVN(e.target.value.trim());shown=50;list()};
-  list();cmTabs();
+<div class="sec" id="journeys"><h2>Hành trình độc giả</h2><div class="journey-empty">Đang tải hành trình...</div></div>
+${IS_FRAME?'':`<div class="sec"><div class="tbs"><button id="tCh" class="on" aria-label="Danh sách chương">${RPCmt.icon('list')}<span>Chương</span></button><button id="tCm" aria-label="Bình luận">${RPCmt.icon('bub')}<span>Bình luận</span></button></div><div id="pCh"><div class="chh"><h2>Danh sách chương (${CH.length} chương)</h2><div class="tools"><button id="ord"></button><input id="fq" placeholder="Tìm chương..." aria-label="Tìm chương"></div></div><div id="chl"></div></div><div id="pCm" class="cmbox" style="display:none"></div></div>
+<div class="sec" id="sim" style="display:none"><h2>Cùng thể loại</h2><div class="grid" id="simg"></div></div>`}`;
+  if(!IS_FRAME)document.getElementById('like').onclick=toggleLike;
+  if(IS_FRAME)document.getElementById('rptTT').onclick=reportInteractive;
+  document.getElementById('share').onclick=()=>{const url=location.origin+location.pathname+'?id='+encodeURIComponent(ID)+(IS_FRAME?'&type=tuongtac':'');navigator.clipboard.writeText(url).then(()=>toast('Đã sao chép liên kết'),()=>toast('Không sao chép được'))};
+  if(!IS_FRAME){
+    document.getElementById('dots').onclick=e=>{e.stopPropagation();document.getElementById('dm').classList.toggle('open')};
+    document.getElementById('rpt').onclick=report;
+    document.getElementById('ord').onclick=()=>{desc=!desc;shown=50;list()};
+    document.getElementById('fq').oninput=e=>{kw=stripVN(e.target.value.trim());shown=50;list()};
+    list();cmTabs();
+  }
 }
+function journeyDate(v){
+  if(!v)return '';
+  const d=typeof v.toDate==='function'?v.toDate():new Date(v);
+  if(Number.isNaN(d.getTime()))return '';
+  return d.toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
+}
+function renderJourneyLine(x){
+  if(typeof x==='string')return `<div class="journey-line">${esc(x)}</div>`;
+  if(!x||typeof x!=='object')return '';
+  const who=x.ai||x.nhanVat||x.nguoiNoi||'Lời kể',body=x.nd??x.noiDung??x.text??'';
+  const choice=x.luaChon||x.luaChonDaChon||'';
+  return `<div class="journey-line"><b>${esc(who)}</b>${body!==''?`<br>${esc(body)}`:''}</div>${choice?`<div class="journey-choice">Lựa chọn: ${esc(choice)}</div>`:''}`;
+}
+async function loadJourneys(){
+  const box=document.getElementById('journeys');if(!box)return;
+  try{
+    const q=await db.collection('phienchoi').where('truyenId','==',ID).where('congkhai','==',true).limit(100).get();
+    const rows=q.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.congkhai===true).sort((a,b)=>{
+      const ms=x=>{const v=x.ngayXuatBan;return v?.toMillis?v.toMillis():v?new Date(v).getTime():0};
+      return ms(b)-ms(a);
+    });
+    if(!rows.length){box.innerHTML='<h2>Hành trình độc giả</h2><div class="journey-empty">Chưa có hành trình nào được xuất bản.</div>';return}
+    box.innerHTML='<h2>Hành trình độc giả</h2><div class="journey-list">'+rows.map(x=>{
+      const lines=Array.isArray(x.hanhTrinh)?x.hanhTrinh:[];
+      const player=x.tenNguoiChoi||'Độc giả ReadPen',date=journeyDate(x.ngayXuatBan),end=x.ketThuc||'';
+      return `<article class="journey-card"><b>${esc(player)}</b><div class="journey-meta">${date?`<span>${esc(date)}</span>`:''}${Number.isFinite(Number(x.soBuoc))?`<span>${Number(x.soBuoc)} bước</span>`:''}</div>${end?`<div class="journey-end">Kết thúc: ${esc(end)}</div>`:''}<div class="journey-lines">${lines.length?lines.map(renderJourneyLine).join(''):'<div class="dim">Bản chụp nội dung hành trình chưa có dữ liệu hiển thị.</div>'}</div></article>`;
+    }).join('')+'</div>';
+  }catch(e){console.warn('phienchoi',e);box.innerHTML='<h2>Hành trình độc giả</h2><div class="journey-empty">Chưa tải được hành trình độc giả. Vui lòng thử tải lại trang.</div>'}
+}
+function reportInteractive(){
+  if(!ME||!PROFILE||!PROFILE.daXacNhan18){needLogin(location.href);return}
+  const m=modal(`<button class="x" aria-label="Đóng">×</button><div class="rp"><h3>Báo cáo truyện tương tác</h3>${[['dao_van','Đạo văn'],['noi_dung_cam','Nội dung cấm'],['spam','Spam'],['sai_the_loai','Sai thể loại'],['khac','Khác']].map((x,i)=>`<label><input type="radio" name="ly" value="${x[0]}" ${i?'':'checked'}> ${x[1]}</label>`).join('')}<textarea id="gc" rows="3" maxlength="500" placeholder="Ghi chú (tùy chọn)"></textarea><button class="btn" id="send">Gửi báo cáo</button></div>`);
+  m.querySelector('.x').onclick=closeModal;
+  m.querySelector('#send').onclick=async()=>{
+    try{await db.collection('baocao').doc(`${ME.uid}_tt_${ID}`).set({loai:'tuongtac',tuongTacId:ID,lyDo:m.querySelector('input:checked').value,ghiChu:m.querySelector('#gc').value.trim(),nguoiBaoCao:ME.uid,trangThai:'moi',taoAt:SV.serverTimestamp()});closeModal();toast('Cảm ơn bạn. ReadPen sẽ xem xét.')}
+    catch(e){closeModal();toast(e.code==='permission-denied'?'Bạn đã báo cáo tác phẩm này rồi.':'Chưa gửi được.')}
+  };
+}
+
 let cmTab='ch',cmMount=null;
 function cmTabs(){
   const a=document.getElementById('tCh'),b=document.getElementById('tCm'),p=document.getElementById('pCh'),q=document.getElementById('pCm');
@@ -123,8 +181,10 @@ async function similar(){
   }catch(e){console.warn(e)}
 }
 document.addEventListener('rp-auth',async()=>{
-  if(!S)return;await userState();render();similar();
-  const a=sessionStorage.getItem('rp_act');if(a==='like:'+ID){sessionStorage.removeItem('rp_act');if(ME&&PROFILE&&PROFILE.daXacNhan18&&!liked)toggleLike()}
+  if(!S)return;
+  if(!IS_FRAME){await userState();render();similar();
+    const a=sessionStorage.getItem('rp_act');if(a==='like:'+ID){sessionStorage.removeItem('rp_act');if(ME&&PROFILE&&PROFILE.daXacNhan18&&!liked)toggleLike()}
+  }
 });
 init();
 </script></body></html>
