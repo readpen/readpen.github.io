@@ -624,8 +624,8 @@ service cloud.firestore {
       // phiên gắn chương: id = <truyen>_<chuong>_<số phiên>
       function slotOk() {
         return khung() || (moi().get('chuongId', '') != ''
-          && id == moi().truyenId + '_' + moi().chuongId + '_' + id.split('_')[2]
-          && int(id.split('_')[2]) >= 1 && int(id.split('_')[2]) <= ttCfg('soPhien', 10));
+          && moi().phien is int && moi().phien >= 1 && moi().phien <= ttCfg('soPhien', 10)
+          && id == moi().truyenId + '_' + moi().chuongId + '_' + string(moi().phien));
       }
       // truyện khung: đã ghi tên vào sổ đăng của ngày đó
       function coSuat(ngay) {
