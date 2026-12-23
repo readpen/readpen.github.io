@@ -708,13 +708,78 @@ service cloud.firestore {
     }
 
     // ================= HÀNH TRÌNH ĐỘC GIẢ ĐÃ XUẤT BẢN =================
-    // Chỉ đọc được phiên đã công khai; chủ phiên và nhân sự quản trị
-    // có thể đọc phiên riêng để tự kiểm tra. Việc tạo/sửa/xóa sẽ do
-    // cơ chế xuất bản an toàn được triển khai riêng, không ghi từ trình duyệt.
     match /phienchoi/{id} {
+      function journeySourceIsPublic() {
+        return request.resource.data.loaiTacPham == 'khotruyen'
+          ? request.resource.data.truyenId is string
+            && request.resource.data.truyenId == request.resource.data.tacPhamId
+            && request.resource.data.tuongTacId is string
+            && exists(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId))
+            && get(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId)).data.congkhai == true
+            && get(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId)).data.truyenId == request.resource.data.truyenId
+            && storyData(request.resource.data.truyenId).congkhai == true
+          : request.resource.data.loaiTacPham == 'tuongtac'
+            && request.resource.data.truyenId == ''
+            && request.resource.data.tacPhamId == request.resource.data.tuongTacId
+            && request.resource.data.tuongTacId is string
+            && exists(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId))
+            && get(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId)).data.congkhai == true
+            && get(/databases/$(database)/documents/tuongtac/$(request.resource.data.tuongTacId)).data.get('truyenId', '') == '';
+      }
+
+      function validJourneyCreate() {
+        return notBlocked()
+          && request.resource.data.keys().hasAll([
+            'uid', 'tenNguoiChoi', 'loaiTacPham', 'tacPhamId', 'truyenId',
+            'tuongTacId', 'tenTacPham', 'tenKichBan', 'boiCanh', 'nhanVat',
+            'hanhTrinh', 'soBuoc', 'ketThuc', 'ketThucCanhId',
+            'chiSoKetThuc', 'hoanTat', 'congkhai', 'ngayXuatBan', 'schemaVersion'
+          ])
+          && request.resource.data.keys().hasOnly([
+            'uid', 'tenNguoiChoi', 'loaiTacPham', 'tacPhamId', 'truyenId',
+            'tuongTacId', 'tenTacPham', 'tenKichBan', 'boiCanh', 'nhanVat',
+            'hanhTrinh', 'soBuoc', 'ketThuc', 'ketThucCanhId',
+            'chiSoKetThuc', 'hoanTat', 'congkhai', 'ngayXuatBan', 'schemaVersion'
+          ])
+          && request.resource.data.uid == request.auth.uid
+          && id == request.auth.uid + '__' + request.resource.data.loaiTacPham + '__' + request.resource.data.tacPhamId
+          && request.resource.data.loaiTacPham in ['khotruyen', 'tuongtac']
+          && request.resource.data.tacPhamId is string
+          && request.resource.data.tacPhamId.size() > 0
+          && request.resource.data.tuongTacId is string
+          && request.resource.data.tenNguoiChoi is string
+          && request.resource.data.tenNguoiChoi.size() > 0
+          && request.resource.data.tenNguoiChoi.size() <= 80
+          && request.resource.data.tenTacPham is string
+          && request.resource.data.tenTacPham.size() <= 200
+          && request.resource.data.tenKichBan is string
+          && request.resource.data.tenKichBan.size() <= 200
+          && request.resource.data.boiCanh is string
+          && request.resource.data.boiCanh.size() <= 5000
+          && request.resource.data.nhanVat is list
+          && request.resource.data.nhanVat.size() <= 50
+          && request.resource.data.hanhTrinh is list
+          && request.resource.data.hanhTrinh.size() <= 500
+          && request.resource.data.soBuoc is int
+          && request.resource.data.soBuoc >= 0
+          && request.resource.data.soBuoc <= 500
+          && request.resource.data.ketThuc in ['thuong', 'an']
+          && request.resource.data.ketThucCanhId is string
+          && request.resource.data.chiSoKetThuc is map
+          && request.resource.data.hoanTat == true
+          && request.resource.data.congkhai == true
+          && request.resource.data.ngayXuatBan == request.time
+          && request.resource.data.schemaVersion == 1
+          && journeySourceIsPublic();
+      }
+
+      // Hành trình công khai được đọc; người chơi và nhân sự quản trị có thể đọc bản của mình.
       allow read: if resource.data.congkhai == true
         || (signedIn() && (resource.data.uid == request.auth.uid || isStaff()));
-      allow create, update, delete: if false;
+
+      // Một tài khoản chỉ được tạo một hành trình cho mỗi tác phẩm. Không sửa/xóa sau khi xuất bản.
+      allow create: if validJourneyCreate();
+      allow update, delete: if false;
     }
 
     // ================= INK: số dư chỉ chủ web (và máy chủ) ghi =================
