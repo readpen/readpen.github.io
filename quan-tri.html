@@ -31,7 +31,7 @@ details{border-top:1px solid var(--line2);padding:2px 0}details:first-of-type{bo
 mountLayout();
 const g=id=>document.getElementById(id),body=g('body');let CW=false,R=[],started=false,tab='bc';
 const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)};
-const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1],['ink','Cài đặt Ink',1]];
+const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1],['ink','Cài đặt Ink',1],['tt','Truyện tương tác']];
 const ms=t=>t&&t.toMillis?t.toMillis():0,when=t=>t&&t.toDate?t.toDate().toLocaleString('vi-VN'):'';
 const me=()=>(PROFILE&&PROFILE.butdanh)||ME.displayName||'Admin';
 document.addEventListener('rp-auth',async()=>{
@@ -182,5 +182,10 @@ V.ink=async()=>{
       bt.set(db.collection('nhatky').doc(),{adminUid:ME.uid,adminTen:PROFILE?.butdanh||'Chủ web',hanhDong:'cong_ink',doiTuong:{loai:'tacgia',uid:a.id},tenDoiTuong:ten,lyDo:(n+' Ink: '+ly).slice(0,500),taoAt:FV.serverTimestamp(),daKhoiPhuc:false});
       await bt.commit();g('k_n').value='';alert('Đã ghi.')
     }catch(e){alert('Chưa ghi được: '+e.message)}finally{btn.disabled=false}};
+};
+V.tt=async()=>{
+  const ref=db.collection('caidat').doc('tuongtac'),c=(await ref.get()).data()||{};
+  body.innerHTML=`<div class="r fm"><label>Số phiên được lưu cho mỗi chương</label><input type="number" min="1" id="t_p" value="${Number(c.soPhien??10)}"><label>Số truyện khung mỗi tài khoản đăng mỗi ngày</label><input type="number" min="0" id="t_k" value="${Number(c.soKhungNgay??5)}"><button class="btn" id="tsv">Lưu</button></div>`;
+  g('tsv').onclick=async()=>{try{await ref.set({soPhien:Math.max(1,Math.round(+g('t_p').value||1)),soKhungNgay:Math.max(0,Math.round(+g('t_k').value||0))});alert('Đã lưu.')}catch(e){alert('Chưa lưu được: '+e.message)}};
 };
 </script></body></html>
