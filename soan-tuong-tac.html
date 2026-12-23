@@ -31,16 +31,20 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media(max-width:768px){#acts.typing{display:none}}
 #tu{grid-column:1/-1;margin:0;border:2px solid #E9B35F}#tu summary{font-weight:700;font-size:16px;cursor:pointer}
 #dan{grid-column:1/-1;margin:0}#dan summary{font-weight:700;cursor:pointer}
+#st.ds>:not(.keep){display:none!important}
+#ds .it{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line,#ddd)}#ds summary{font-weight:700;cursor:pointer}#ds h4{margin:12px 0 0;font-size:14px}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
-<div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
-<h1>Studio tương tác</h1>
+<div class="keep" style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
+<h1 class="keep">Studio tương tác</h1>
+<div class="keep" id="sub" style="grid-column:1/-1;display:flex;gap:8px"><button class="b g" data-a="view" data-v="st">✏️ Studio</button><button class="b" data-a="view" data-v="ds">📚 Danh sách truyện</button></div>
+<div class="keep" id="ds" style="grid-column:1/-1" hidden></div>
 <details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt → dán vào Gemini hoặc ChatGPT → chép kết quả vào ô “Dán kịch bản từ AI ngoài”.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
 <details class="box" id="dan"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
- <div class="box"><select id="mine"><option value="">Truyện mới</option></select>
+ <div class="box"><select id="mine" hidden><option value="">Truyện mới</option></select>
   <div class="row"><button class="b g" data-a="new">+ Truyện mới</button><button class="b" data-a="undo">Bỏ thay đổi</button><button class="b" data-a="del" id="del" hidden>Xóa truyện</button></div>
   <div class="row"><input type="datetime-local" id="gio" aria-label="Giờ đăng"><button class="b" style="white-space:nowrap" data-a="sched" id="sched">Hẹn lịch</button></div><small id="lich"></small>
   <div class="row"><label style="cursor:pointer;display:flex;gap:10px;align-items:center"><img id="bia" alt="" width="60" height="90" style="object-fit:cover;border-radius:8px;background:#8883"><span class="b">Chọn ảnh bìa</span><input type="file" accept="image/jpeg,image/png,image/webp" data-k="bia" hidden></label></div>
@@ -135,13 +139,13 @@ async function discard(){
  if(dirty&&!confirm('Bỏ mọi thay đổi chưa lưu?'))return;
  drop();d=id&&list[id]?copy(list[id]):blank();dirty=false;$('goc').value='';chs=[];$('chs').innerHTML='';say('Đã bỏ thay đổi.');draw();
 }
-async function remove(){
- if(!id||!confirm('Xóa hẳn truyện tương tác “'+d.ten+'”? Không khôi phục được.'))return;
- const old=list[id]?.biatruyen,gone=id;
- try{await db.collection('tuongtac').doc(gone).delete();
-  if(old?.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:gone,uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
-  delete list[gone];id=null;fill();$('mine').querySelector('option[value="'+gone+'"]')?.remove();drop();id=null;d=blank();dirty=false;$('mine').value='';say('Đã xóa.');draw()}
- catch(e){say('Chưa xóa được: '+e.message)}
+async function remove(k=id){
+ const x=list[k];if(!k||!confirm('Xóa hẳn “'+(x?.ten||d.ten)+'”? Không khôi phục được.'))return;
+ const old=x?.biatruyen;
+ try{await db.collection('tuongtac').doc(k).delete();
+  if(old?.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:k,uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+  delete list[k];if(k===id){drop();id=null;d=blank();dirty=false;draw()}fill();say('Đã xóa.')}
+ catch(e){alert('Chưa xóa được: '+e.message)}
 }
 async function chapters(sid){
  chs=[];$('chs').innerHTML=sid?'Đang tải...':'';if(!sid)return;
@@ -231,7 +235,21 @@ function fill(){
  Object.entries(list).sort((a,b)=>(a[1].chuongSo||0)-(b[1].chuongSo||0)).forEach(([k,x])=>{
   const name=!x.truyenId?'Truyện khung':(stories[x.truyenId]?.tentruyen||'Truyện chữ')+(x.chuongSo?' › Chương '+x.chuongSo:' › Chưa gắn chương');
   (groups[name]??=m.appendChild(Object.assign(document.createElement('optgroup'),{label:name}))).appendChild(new Option((x.congkhai?'● ':x.lich?'⏰ ':'')+x.ten,k))});
- m.value=id||'';
+ m.value=id||'';tree();
+}
+function view(v){
+ st.classList.toggle('ds',v==='ds');$('ds').hidden=v!=='ds';
+ $('sub').querySelectorAll('button').forEach(b=>b.classList.toggle('g',b.dataset.v===v));scrollTo(0,0);
+}
+function tree(){
+ const g={};
+ Object.entries(list).forEach(([k,x])=>(g[x.truyenId||'']??=[]).push([k,x]));
+ const row=([k,x])=>`<div class="it"><span style="flex:1;min-width:150px">${h(x.ten)}<br><small>${x.congkhai?'● Đang đăng':x.lich?'⏰ Hẹn '+new Date(x.lich).toLocaleString('vi-VN'):'Bản nháp'}</small></span><button class="b" data-a="edit" data-k="${k}">Sửa</button>${x.congkhai?`<a class="b" style="text-decoration:none" href="choi-tuong-tac.html?id=${k}">Chơi</a>`:''}<button class="b" data-a="rm" data-k="${k}">Xóa</button></div>`;
+ $('ds').innerHTML='<p><button class="b g" data-a="new">+ Truyện mới</button></p>'+(Object.entries(g).map(([t,a])=>{
+  a.sort((p,q)=>(p[1].chuongSo||0)-(q[1].chuongSo||0));
+  const ch={};a.forEach(e=>(ch[e[1].chuongSo||0]??=[]).push(e));
+  const body=t?Object.entries(ch).map(([n,v])=>`<h4>${+n?'Chương '+n:'Chưa gắn chương'} · ${v.length}/10 phiên</h4>${v.map(row).join('')}`).join(''):a.map(row).join('');
+  return `<details class="box" open><summary>${h(t?stories[t]?.tentruyen||'Truyện chữ':'Truyện khung')} (${a.length})</summary>${body}</details>`}).join('')||'<p>Chưa có truyện nào được lưu.</p>');
 }
 async function open_(v){
  if(dirty&&!confirm('Bỏ thay đổi chưa lưu?')){$('mine').value=id||'';return}
@@ -253,7 +271,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}
  if(a==='copy'){const t=`Viết truyện tương tác tiếng Việt. Tên: ${d.ten}. Bối cảnh: ${d.boiCanh}. Nhân vật: ${d.nv.map(n=>n.ten).join(', ')}.\n${FMT}`;return navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt.'),()=>say('Trình duyệt không cho chép.'))}
  if(a==='tao')return fromStory();
- if(a==='new'){open_('');return}
+ if(a==='view')return view(b.dataset.v);
+ if(a==='new'){open_('').then(()=>{if(!id)view('st')});return}
+ if(a==='edit'){const k=b.dataset.k;(k===id?Promise.resolve():open_(k)).then(()=>{if(id===k)view('st')});return}
+ if(a==='rm')return remove(b.dataset.k);
  if(a==='undo')return discard();
  if(a==='del')return remove();
  if(a==='addc')d.canh.push({id:newId(),tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]});
@@ -265,7 +286,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='md'){const r=parse($('md').value);if(!r)return say('Không thấy cảnh nào (cần dòng bắt đầu bằng ##).');if(!confirm('Thấy '+r.canh.length+' cảnh, '+r.nv.length+' nhân vật, '+broken(r)+' lựa chọn chưa nối cảnh. Thay toàn bộ cảnh hiện có?'))return;Object.assign(d,r)}
  mark();draw();});
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
-d=blank();draw();
+d=blank();draw();tree();
 // Ẩn thanh nút khi đang gõ trên điện thoại
 const typing=e=>e.target.matches('textarea,input:not([type=file])');
 st.addEventListener('focusin',e=>{if(typing(e))$('acts').classList.add('typing')});
