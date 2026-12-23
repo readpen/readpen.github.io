@@ -64,7 +64,7 @@ const applyEffects=arr=>{
   stats[r.chiSo]=Math.max(min,Math.min(max,v));
  });
 };
-const hud=()=>!d.chiSo?.length?'':`<div id="hud"><b>Chỉ số của bạn</b>${d.chiSo.map(x=>{const v=Number(stats[x.ma]??x.macDinh??0),min=Number(x.min??0),max=Number(x.max??100),pct=max>min?Math.max(0,Math.min(100,(v-min)/(max-min)*100)):0;return `<div class="stat"><div class="stathead"><span>${h(x.ten)}</span><span>${v}${max>0?'/'+max:''}</span></div><div class="meter"><i style="width:${pct}%"></i></div></div>`}).join('')}</div>`;
+const hud=()=>{const visible=(d.chiSo||[]).filter(x=>!x.an);return !visible.length?'':`<div id="hud"><b>Chỉ số của bạn</b>${visible.map(x=>{const v=Number(stats[x.ma]??x.macDinh??0),min=Number(x.min??0),max=Number(x.max??100),pct=max>min?Math.max(0,Math.min(100,(v-min)/(max-min)*100)):0;return `<div class="stat"><div class="stathead"><span>${h(x.ten)}</span><span>${v}${max>0?'/'+max:''}</span></div><div class="meter"><i style="width:${pct}%"></i></div></div>`}).join('')}</div>`};
 function show(){
  try{localStorage.setItem(KEY,JSON.stringify({way,k,stats}))}catch(e){}
  const cur=scene(way[way.length-1]);if(!cur)return restart();

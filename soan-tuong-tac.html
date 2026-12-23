@@ -31,19 +31,20 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 @media(max-width:768px){#acts.typing{display:none}}
 #tu{grid-column:1/-1;margin:0;border:2px solid #E9B35F}#tu summary{font-weight:700;font-size:16px;cursor:pointer}
 #dan{grid-column:1/-1;margin:0}#dan summary{font-weight:700;cursor:pointer}
-.statrow{display:grid;grid-template-columns:1fr 1fr 82px 82px 34px;gap:6px;margin-top:8px;align-items:center}
+.statrow{display:grid;grid-template-columns:minmax(85px,1.2fr) minmax(70px,1fr) 58px 58px 58px auto 30px;gap:6px;margin-top:8px;align-items:center}
 .rule-row{display:grid;grid-template-columns:minmax(90px,1fr) 62px 76px 34px;gap:6px;margin-top:6px;align-items:center}
 .rule-row select,.rule-row input,.statrow input{min-width:0;padding:7px!important;font-size:13px!important}
 .rule-box{margin:8px 0 12px;padding:10px;border:1px dashed var(--line,#bbb);border-radius:10px}
 .rule-title{font-size:12px;font-weight:700;margin-top:8px}
-@media(max-width:480px){.statrow{grid-template-columns:1fr 1fr 1fr 1fr 30px}.rule-row{grid-template-columns:minmax(80px,1fr) 54px 64px 30px}}
+@media(max-width:480px){.statrow{grid-template-columns:1fr 1fr 1fr 1fr 1fr auto 28px}.rule-row{grid-template-columns:minmax(80px,1fr) 54px 64px 30px}}
+.statrow input{min-width:0}.stat-hidden{font-size:11px;white-space:nowrap;display:flex;gap:4px;align-items:center}.ai-review{position:fixed;inset:0;z-index:150;background:#0009;display:grid;place-items:center;padding:14px}.ai-card{width:min(760px,100%);max-height:88vh;overflow:auto;background:var(--surface,#fff);color:var(--ink,#222);border-radius:16px;padding:18px;box-shadow:0 12px 40px #0004}.ai-card h2{margin:0 0 8px}.ai-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}.ai-count{background:var(--surface2,#f4f1e9);border-radius:10px;padding:10px;font-size:13px}.ai-count b{display:block;font-size:21px}.ai-list{font-size:13px;line-height:1.65;margin:8px 0}.ai-warn{background:var(--warn-bg,#fff4d6);border:1px solid var(--warn-line,#e4c56b);border-radius:9px;padding:9px;margin:6px 0;font-size:13px}.ai-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:16px}@media(max-width:520px){.ai-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
 <div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
 <h1>Studio tương tác</h1>
-<details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt → dán vào Gemini hoặc ChatGPT → chép kết quả vào ô “Dán kịch bản từ AI ngoài”.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
-<details class="box" id="dan"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
+<details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt gửi AI ngoài. AI sẽ tạo kịch bản kèm chỉ số, điều kiện, hiệu ứng và kết thúc ẩn (nếu phù hợp). Dán kết quả JSON vào ô bên dưới để xem trước và duyệt.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
+<details class="box" id="dan"><summary>Dán kết quả từ AI ngoài</summary><p><small>Dán nguyên JSON AI trả về. ReadPen sẽ kiểm tra và hiển thị bảng đề xuất trước khi đưa vào bản soạn.</small></p><textarea id="md" rows="8" placeholder="Dán JSON kịch bản tương tác do AI tạo tại đây..."></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b g" data-a="md">Phân tích và xem đề xuất</button></div></details>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
  <div class="box"><select id="mine"><option value="">Truyện mới</option></select>
@@ -75,16 +76,43 @@ const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const ST={thuong:['bình thường','🙂'],vui:['vui','😄'],buon:['buồn','😢'],gian:['giận','😠'],ngac:['ngạc nhiên','😮']};
 const BO={nu1:['Nữ 1','#f4c9d6'],nu2:['Nữ 2','#d9c9f4'],nu3:['Nữ 3','#f8dfb0'],nam1:['Nam 1','#bfd8f2'],nam2:['Nam 2','#c6e6cf'],nam3:['Nam 3','#d6d3cc'],rieng:['Ảnh của tôi','#d6d3cc']};
 const KEY='rp_tt_nhap';let tm;
-const FMT=`YÊU CẦU BẮT BUỘC VỀ ĐẦU RA: chỉ trả về DUY NHẤT một khối mã (mở và đóng bằng ba dấu huyền), không chào hỏi, không giải thích, không hỏi lại. Bên trong khối mã viết đúng theo mẫu:
-## c1
-Lời kể: Bạn tỉnh dậy trong một tiệm sách cũ.
-Lan (vui): Cuối cùng bạn cũng dậy!
-Bạn: Đây là đâu?
-> Đi theo Lan -> c2
-> Ở lại -> c3
-## c2
-Lan (ngạc nhiên): Bạn tin mình thật sao?
-Quy tắc: mỗi cảnh mở bằng "## " và mã c1, c2, c3; mỗi câu một dòng theo dạng "Tên: câu"; sắc thái chỉ dùng: bình thường, vui, buồn, giận, ngạc nhiên; người chơi là "Bạn", dẫn truyện là "Lời kể"; lựa chọn viết "> Nội dung -> mã cảnh" và mọi mã được trỏ tới phải có cảnh; cảnh kết thúc thì không có lựa chọn. Viết 6 đến 10 cảnh, ít nhất 2 kết thúc.`;
+const FMT=`YÊU CẦU ĐẦU RA: Chỉ trả về DUY NHẤT một đối tượng JSON hợp lệ, không Markdown, không bọc JSON trong khối mã và không giải thích bên ngoài JSON. Không bỏ sót nội dung truyện quan trọng. Không tự ý thay đổi tên, quan hệ, tính cách, sự kiện hoặc kết cục đã có trong truyện nguồn. Được sáng tạo các nhánh lựa chọn hợp lý nhưng phải nhất quán với truyện.
+
+MỤC TIÊU: Chuyển truyện thành kịch bản tương tác tiếng Việt có nhánh lựa chọn. Đồng thời tự thiết kế cơ chế trò chơi phù hợp, nhưng không nhồi chỉ số nếu truyện không cần. Hãy tự quyết định:
+- Chỉ số người chơi cần có; mỗi chỉ số có mã không dấu camelCase, tên tiếng Việt, macDinh, min, max, an (true nếu là chỉ số ẩn, false nếu hiển thị), vaLyDo (giải thích ngắn mục đích của chỉ số).
+- Điều kiện lựa chọn dk; hiệu ứng hieuUng làm tăng (+), giảm (-) hoặc gán (=) chỉ số.
+- Kết thúc ẩn: đánh dấu ketThucAn=true và đặt dkKetThuc có ít nhất một điều kiện.
+- Không cần chỉ số ẩn nếu không tạo thêm giá trị cho trải nghiệm. Chỉ số ẩn không được nhắc trực tiếp trong lời thoại hoặc giao diện người chơi.
+- Các điều kiện phải có khả năng đạt được qua những lựa chọn trước đó; không tạo điều kiện bất khả thi hoặc nhánh cụt ngoài ý muốn.
+- Mọi den phải trỏ tới một cảnh tồn tại. Cảnh kết thúc thông thường không có lựa chọn. Cảnh kết thúc ẩn cũng không có lựa chọn đi tiếp.
+
+CẤU TRÚC JSON BẮT BUỘC:
+{
+  "format": "readpen-interactive-v2",
+  "ten": "Tên truyện",
+  "boiCanh": "Bối cảnh mở đầu ngắn",
+  "nv": [{"ten":"Lan","bo":"nu1"}],
+  "chiSo": [{"ma":"linhCam","ten":"Linh cảm","macDinh":50,"min":0,"max":100,"an":false,"vaLyDo":"Giúp nhận ra manh mối."}],
+  "canh": [{
+    "id":"c1",
+    "tin":[{"ai":"Lời kể","st":"thuong","nd":"Nội dung"}],
+    "chon":[{"nd":"Lựa chọn","den":"c2","dk":[{"chiSo":"linhCam","phep":">=","giaTri":60}],"hieuUng":[{"chiSo":"linhCam","phep":"+","giaTri":10}]}],
+    "ketThucAn":false,
+    "dkKetThuc":[]
+  }]
+}
+
+QUY TẮC DỮ LIỆU:
+- nv.bo chỉ dùng: nu1, nu2, nu3, nam1, nam2, nam3, rieng. Nếu không có ảnh riêng thì chọn nu1/nam1 phù hợp.
+- tin.ai là tên nhân vật đã khai báo trong nv, hoặc "Lời kể", hoặc "Bạn". tin.st chỉ dùng: thuong, vui, buon, gian, ngac.
+- Mỗi cảnh có id duy nhất dạng c1, c2...; tin là mảng lời kể/lời thoại; chon là mảng lựa chọn.
+- dk và dkKetThuc dùng phep: >=, >, <=, <, ==. Mỗi điều kiện phải tham chiếu đúng mã trong chiSo.
+- hieuUng dùng phep: +, -, =. Mỗi hiệu ứng phải tham chiếu đúng mã trong chiSo.
+- Nếu không có điều kiện hoặc hiệu ứng, dùng mảng rỗng []. Nếu không dùng chỉ số, chiSo là [].
+- Mỗi chỉ số có macDinh nằm trong khoảng min..max; min mặc định 0, max mặc định 100. Mã chỉ số không trùng nhau.
+- Cảnh đầu tiên không được là kết thúc ẩn. Kết thúc ẩn phải có dkKetThuc không rỗng và không có chon.
+- Viết 6–10 cảnh nếu độ dài truyện cho phép; có ít nhất 2 kết thúc khác nhau nếu phù hợp. Không kéo dài hoặc bịa tình tiết vô lý chỉ để đủ số cảnh.
+- Chỉ xuất JSON đúng cấu trúc trên. Trước khi trả lời, tự kiểm tra JSON hợp lệ, mã cảnh, mã chỉ số, điều kiện, hiệu ứng và các đích den.`;
 const stories={};let chs=[];
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({id,uid,d}))}catch(e){}};
 const drop=()=>{clearTimeout(tm);try{localStorage.removeItem(KEY)}catch(e){}};
@@ -102,6 +130,7 @@ function draw(){
  $('pub').innerHTML=d.congkhai?'<span class="l">Gỡ xuống</span><span class="s"><i>⬇</i>Gỡ</span>':'<span class="l">Đăng truyện</span><span class="s"><i>⬆</i>Đăng</span>';
  if(d.biatruyen)$('bia').src=d.biatruyen;else $('bia').removeAttribute('src');$('ten').value=d.ten;$('bc').value=d.boiCanh;
  $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}</div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
+ $('stats').innerHTML=(d.chiSo||[]).map((x,i)=>`<div class="statrow"><input data-k="statten" data-i="${i}" value="${h(x.ten)}" placeholder="Tên chỉ số" aria-label="Tên chỉ số"><input data-k="statma" data-i="${i}" value="${h(x.ma)}" placeholder="maChiSo" aria-label="Mã chỉ số"><input type="number" data-k="statmacdinh" data-i="${i}" value="${h(x.macDinh??0)}" title="Giá trị ban đầu" placeholder="Đầu"><input type="number" data-k="statmin" data-i="${i}" value="${h(x.min??0)}" title="Giá trị tối thiểu" placeholder="Min"><input type="number" data-k="statmax" data-i="${i}" value="${h(x.max??100)}" title="Giá trị tối đa" placeholder="Max"><label class="stat-hidden"><input type="checkbox" data-k="statan" data-i="${i}" ${x.an?'checked':''} style="width:auto">Ẩn</label><button class="b" data-a="delstat" data-i="${i}" aria-label="Xóa chỉ số">×</button></div>${x.vaLyDo?`<small style="display:block;margin:3px 0 0;color:var(--mute)">${h(x.vaLyDo)}</small>`:''}`).join('')||'<small>Chưa có chỉ số. AI có thể đề xuất khi tạo kịch bản.</small>';
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
  $('canh').innerHTML=d.canh.map((c,i)=>`<section class="box"><div class="row"><b style="flex:1">Cảnh ${h(c.id)}</b>${d.canh.length>1?`<button class="b" data-a="delc" data-i="${i}">Xóa cảnh</button>`:''}</div>
  ${c.tin.map((t,j)=>`<div class="line">${face(t.ai,t.st)}<div><div class="row" style="margin:0"><select data-k="ai" data-i="${i}" data-j="${j}">${opts(who,t.ai)}</select>${d.nv.some(n=>n.ten===t.ai)?`<select data-k="st" data-i="${i}" data-j="${j}">${opts(sts,t.st)}</select>`:''}<button class="b" data-a="delt" data-i="${i}" data-j="${j}" aria-label="Xóa tin">✕</button></div><div class="row"><textarea rows="2" data-k="nd" data-i="${i}" data-j="${j}" placeholder="Nội dung">${h(t.nd)}</textarea></div></div></div>`).join('')}
@@ -182,7 +211,9 @@ st.addEventListener('input',e=>{const x=e.target,{k,i,j,r}=x.dataset,v=x.value;
  else if(k==='statten')d.chiSo[i].ten=v;
  else if(k==='statma'){const old=d.chiSo[i].ma,next=v.trim().replace(/[^a-zA-Z0-9_]/g,'');d.chiSo[i].ma=next;if(old!==next)d.canh.forEach(c=>{(c.dkKetThuc||[]).forEach(r=>{if(r.chiSo===old)r.chiSo=next});c.chon.forEach(o=>{(o.dk||[]).forEach(r=>{if(r.chiSo===old)r.chiSo=next});(o.hieuUng||[]).forEach(r=>{if(r.chiSo===old)r.chiSo=next})})})}
  else if(k==='statmacdinh')d.chiSo[i].macDinh=Number(v||0);
+ else if(k==='statmin')d.chiSo[i].min=Number(v||0);
  else if(k==='statmax')d.chiSo[i].max=Number(v||0);
+ else if(k==='statan')d.chiSo[i].an=x.checked;
  else if(['dkstat','dkop','dkval','fxstat','fxop','fxval','endstat','endop','endval'].includes(k)){
   const type=k.startsWith('dk')?'dk':k.startsWith('fx')?'fx':'end',field=k.endsWith('stat')?'chiSo':k.endsWith('op')?'phep':'giaTri',arr=type==='end'?d.canh[i].dkKetThuc:(type==='dk'?d.canh[i].chon[j].dk:d.canh[i].chon[j].hieuUng);arr[r][field]=field==='giaTri'?Number(v||0):v;
  } else return;
@@ -194,8 +225,44 @@ st.addEventListener('change',e=>{const x=e.target,{k,i}=x.dataset;
  if(k==='bia')return cover(x);
  if(x.id==='goc')return pickStory(x.value);
  if(k==='nvten'){const n=d.nv[i],v=x.value.trim();if(v&&!['Lời kể','Bạn'].includes(v)&&!d.nv.some(y=>y.ten===v)){d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten)t.ai=v}));n.ten=v;mark()}draw()}
- if(['ai','st','nvbo','dkstat','dkop','fxstat','fxop','endstat','endop','statma'].includes(k))draw();});
+ if(['ai','st','nvbo','dkstat','dkop','fxstat','fxop','endstat','endop','statma','statan'].includes(k))draw();});
 const newId=()=>{let n=1;while(d.canh.some(c=>c.id==='c'+n))n++;return'c'+n};
+function extractAIJson(src){
+ let t=String(src||'').trim();const block=t.match(/```(?:json)?\s*([\s\S]*?)```/i);if(block)t=block[1].trim();
+ const a=t.indexOf('{'),b=t.lastIndexOf('}');if(a<0||b<a)throw new Error('Không tìm thấy đối tượng JSON.');
+ return JSON.parse(t.slice(a,b+1));
+}
+function normalizeAI(x){
+ if(!x||!Array.isArray(x.canh)||!x.canh.length)throw new Error('JSON thiếu mảng canh hoặc chưa có cảnh nào.');
+ const nv=(Array.isArray(x.nv)?x.nv:[]).map((n,i)=>typeof n==='string'?{ten:n,bo:'nu1'}:{ten:String(n.ten||('Nhân vật '+(i+1))),bo:BO[n.bo]?n.bo:'nu1',...(n.anh?{anh:n.anh}:{})});
+ const chiSo=(Array.isArray(x.chiSo)?x.chiSo:[]).map((z,i)=>({ma:String(z.ma||('chiSo'+(i+1))).trim(),ten:String(z.ten||('Chỉ số '+(i+1))),macDinh:Number(z.macDinh??0),min:Number(z.min??0),max:Number(z.max??100),an:z.an===true,vaLyDo:String(z.vaLyDo||z.lyDo||'')}));
+ const canh=x.canh.map((c,i)=>({id:String(c.id||('c'+(i+1))).trim(),tin:(Array.isArray(c.tin)?c.tin:[]).map(t=>({ai:String(t.ai||'Lời kể'),st:['thuong','vui','buon','gian','ngac'].includes(t.st)?t.st:'thuong',nd:String(t.nd||'')})),chon:(Array.isArray(c.chon)?c.chon:[]).map(o=>({nd:String(o.nd||''),den:String(o.den||''),dk:(Array.isArray(o.dk)?o.dk:[]).map(r=>({chiSo:String(r.chiSo||''),phep:String(r.phep||'>='),giaTri:Number(r.giaTri??0)})),hieuUng:(Array.isArray(o.hieuUng)?o.hieuUng:[]).map(r=>({chiSo:String(r.chiSo||''),phep:String(r.phep||'+'),giaTri:Number(r.giaTri??0)}))})),ketThucAn:c.ketThucAn===true,dkKetThuc:(Array.isArray(c.dkKetThuc)?c.dkKetThuc:[]).map(r=>({chiSo:String(r.chiSo||''),phep:String(r.phep||'>='),giaTri:Number(r.giaTri??0)}))}));
+ return {...blank(),ten:String(x.ten||''),boiCanh:String(x.boiCanh||''),nv,chiSo,canh,format:x.format||'readpen-interactive-v2'};
+}
+function inspectAI(x){
+ const errors=[],warnings=[],keys=new Set(x.chiSo.map(s=>s.ma)),ids=new Set(x.canh.map(c=>c.id));
+ if(!x.ten.trim())errors.push('Chưa có tên truyện.');
+ if(new Set(x.canh.map(c=>c.id)).size!==x.canh.length)errors.push('Mã cảnh bị trùng.');
+ if(new Set(x.chiSo.map(s=>s.ma)).size!==x.chiSo.length)errors.push('Mã chỉ số bị trùng.');
+ if(x.canh[0]?.ketThucAn)errors.push('Cảnh đầu tiên không thể là kết thúc ẩn.');
+ x.chiSo.forEach(s=>{if(!s.ma||!s.ten)errors.push('Có chỉ số thiếu mã hoặc tên.');if(!Number.isFinite(s.macDinh)||!Number.isFinite(s.min)||!Number.isFinite(s.max)||s.max<s.min||s.macDinh<s.min||s.macDinh>s.max)errors.push('Chỉ số '+s.ten+' có giá trị mặc định/giới hạn không hợp lệ.');});
+ const rules=(arr,where,ops)=>arr.forEach(r=>{if(!keys.has(r.chiSo))errors.push(where+': tham chiếu chỉ số không tồn tại ('+r.chiSo+').');if(!ops.includes(r.phep)||!Number.isFinite(r.giaTri))errors.push(where+': điều kiện/hiệu ứng không hợp lệ.');});
+ let nDK=0,nFX=0,nEnd=0,nHidden=0;
+ x.canh.forEach(c=>{if(c.ketThucAn){nHidden++;if(!c.dkKetThuc.length)errors.push('Kết thúc ẩn '+c.id+' chưa có điều kiện mở.');if(c.chon.length)errors.push('Kết thúc ẩn '+c.id+' không được có lựa chọn đi tiếp.');nEnd+=c.dkKetThuc.length;}rules(c.dkKetThuc,'Kết thúc '+c.id,['>=','>','<=','<','==']);c.chon.forEach(o=>{if(!ids.has(o.den))errors.push('Lựa chọn “'+o.nd+'” trỏ tới cảnh không tồn tại: '+o.den+'.');nDK+=o.dk.length;nFX+=o.hieuUng.length;rules(o.dk,'Lựa chọn '+o.nd,['>=','>','<=','<','==']);rules(o.hieuUng,'Lựa chọn '+o.nd,['+','-','=']);});if(!c.tin.length)warnings.push('Cảnh '+c.id+' chưa có lời kể hoặc lời thoại.');});
+ if(!x.chiSo.length&&(nDK||nFX||nEnd))errors.push('Có điều kiện/hiệu ứng nhưng chưa khai báo chỉ số.');
+ if(!nHidden)warnings.push('Kịch bản không có kết thúc ẩn. Đây không phải lỗi nếu truyện không cần.');
+ if(!x.chiSo.some(s=>s.an))warnings.push('Không có chỉ số ẩn. Đây không phải lỗi nếu truyện không cần.');
+ const incoming=new Set(x.canh.flatMap(c=>c.chon.map(o=>o.den)));const unreachable=x.canh.filter(c=>c.id!==x.canh[0].id&&!incoming.has(c.id));if(unreachable.length)warnings.push('Cảnh chưa có đường đi trực tiếp tới: '+unreachable.map(c=>c.id).join(', ')+'. Hãy kiểm tra khả năng truy cập.');
+ return {errors:[...new Set(errors)],warnings:[...new Set(warnings)],nDK,nFX,nEnd,nHidden};
+}
+function reviewAI(candidate){
+ const v=inspectAI(candidate),visible=candidate.chiSo.filter(s=>!s.an),hidden=candidate.chiSo.filter(s=>s.an);
+ const condCount=v.nDK+v.nEnd,fxCount=v.nFX;
+ const old=document.getElementById('aiReview');if(old)old.remove();
+ const modal=document.createElement('div');modal.className='ai-review';modal.id='aiReview';
+ modal.innerHTML=`<section class="ai-card" role="dialog" aria-modal="true" aria-labelledby="aiTitle"><h2 id="aiTitle">AI đã đề xuất cơ chế trò chơi</h2><p>Đây là đề xuất của AI, không phải dữ kiện bắt buộc. Anh hãy kiểm tra nội dung và cơ chế trước khi áp dụng. Chưa có dữ liệu nào được lưu hoặc xuất bản.</p><div class="ai-summary"><div class="ai-count"><b>${candidate.canh.length}</b>Cảnh</div><div class="ai-count"><b>${candidate.chiSo.length}</b>Chỉ số (${hidden.length} ẩn)</div><div class="ai-count"><b>${candidate.canh.reduce((n,c)=>n+c.chon.length,0)}</b>Lựa chọn</div><div class="ai-count"><b>${condCount}</b>Điều kiện</div><div class="ai-count"><b>${fxCount}</b>Hiệu ứng</div><div class="ai-count"><b>${v.nHidden}</b>Kết thúc ẩn</div></div><h3>Chỉ số đề xuất</h3><div class="ai-list">${candidate.chiSo.map(s=>`• <b>${h(s.ten)}</b> (${h(s.ma)}) — ${s.macDinh}/${s.max} ${s.an?'<b>[ẨN]</b>':'[Hiển thị]'}${s.vaLyDo?' — '+h(s.vaLyDo):''}`).join('<br>')||'Không đề xuất chỉ số.'}</div><h3>Điều kiện, hiệu ứng và kết thúc</h3><div class="ai-list">${candidate.canh.map(c=>{const cs=c.chon.map(o=>`${h(o.nd)} → ${h(o.den)} (${o.dk.length} điều kiện, ${o.hieuUng.length} hiệu ứng)`).join('<br>');return `<b>${h(c.id)}</b>${c.ketThucAn?' — <b>KẾT THÚC ẨN</b> ('+c.dkKetThuc.length+' điều kiện)':''}${cs?'<br>'+cs:''}`}).join('<br><br>')}</div>${v.errors.map(e=>`<div class="ai-warn">⛔ ${h(e)}</div>`).join('')}${v.warnings.map(w=>`<div class="ai-warn">⚠ ${h(w)}</div>`).join('')}<div class="ai-actions"><button class="b" id="aiCancel">Quay lại</button><button class="b g" id="aiApply">Áp dụng để chỉnh sửa</button></div><p><small>Sau khi áp dụng, anh vẫn có thể sửa từng chỉ số, điều kiện, hiệu ứng, cảnh và kết thúc trong Studio. Muốn lưu hoặc xuất bản, dùng các nút ở cuối trang.</small></p></section>`;
+ document.body.appendChild(modal);modal.querySelector('#aiCancel').onclick=()=>modal.remove();modal.querySelector('#aiApply').onclick=()=>{if((dirty||d.canh.some(c=>c.tin.some(t=>t.nd)||c.chon.length))&&!confirm('Áp dụng sẽ thay nội dung đang soạn hiện tại. Anh có muốn tiếp tục?'))return;const keepId=id,link=d.truyenId,cover=d.biatruyen;d={...candidate,truyenId:candidate.truyenId||link||'',biatruyen:cover||''};id=keepId;mark();draw();modal.remove();$('dan').open=false;say('Đã nhận đề xuất AI. Anh có thể điều chỉnh rồi lưu hoặc xuất bản.')};
+}
 function parse(src){
  const nv=[...d.nv],canh=[];let c;
  const block=src.match(/```[^\n]*\n([\s\S]*?)```/);if(block)src=block[1];
@@ -216,7 +283,7 @@ function play(cid,k,ps){
  const can=o=>{const target=d.canh.find(x=>x.id===o.den);return test(o.dk)&&!!target&&(!target.ketThucAn||test(target.dkKetThuc))};
  const effect=arr=>(arr||[]).forEach(r=>{const def=(d.chiSo||[]).find(x=>x.ma===r.chiSo);if(!def)return;let v=Number(ps[r.chiSo]??0),n=Number(r.giaTri??0);v=r.phep==='+'?v+n:r.phep==='-'?v-n:n;ps[r.chiSo]=Math.max(Number(def.min??0),Math.min(Number(def.max??100),v))});
  const shown=c?c.tin.slice(0,k):[],choices=(c?.chon||[]).filter(can);
- const status=(d.chiSo||[]).length?`<div class="box"><b>Chỉ số</b>${d.chiSo.map(x=>`<div>${h(x.ten)}: <b>${Number(ps[x.ma]??0)}</b></div>`).join('')}</div>`:'';
+ const visibleStats=(d.chiSo||[]).filter(x=>!x.an);const status=visibleStats.length?`<div class="box"><b>Chỉ số</b>${visibleStats.map(x=>`<div>${h(x.ten)}: <b>${Number(ps[x.ma]??0)}</b></div>`).join('')}</div>`:'';
  p.innerHTML=`<div><button class="b" data-p="x">Đóng</button><h2>${h(d.ten||'Chơi thử')}</h2>${cid===d.canh[0].id?`<p>${h(d.boiCanh)}</p>`:''}${status}
  ${!c?`<p>Chưa có cảnh “${h(cid)}”.</p>`:shown.map(t=>`<div class="line">${face(t.ai,t.st)}<div class="say"><b>${h(t.ai)}</b><br>${h(t.nd)}</div></div>`).join('')}
  <div class="row" style="flex-wrap:wrap">${c&&k<c.tin.length?`<button class="b g" data-p="n">Tiếp</button>`:choices.length?choices.map((o,j)=>`<button class="b g" data-c="${h(o.den)}" data-choice="${j}">${h(o.nd)}</button>`).join(''):c?.chon?.length?'<small>Chưa đủ điều kiện cho lựa chọn nào.</small>':'<b>Hết truyện</b>'}</div></div>`;
@@ -227,8 +294,9 @@ async function save(pub){
  if(!uid)return needLogin('soan-tuong-tac.html');
  if(!d.ten.trim())return say('Nhập tên truyện trước khi lưu.');
  if((d.chiSo||[]).some(x=>!x.ma||!x.ten)||new Set((d.chiSo||[]).map(x=>x.ma)).size!==(d.chiSo||[]).length)return say('Tên và mã chỉ số phải có, mã không được trùng.');
+ if((d.chiSo||[]).some(x=>!Number.isFinite(Number(x.macDinh??0))||!Number.isFinite(Number(x.min??0))||!Number.isFinite(Number(x.max??100))||Number(x.max??100)<Number(x.min??0)||Number(x.macDinh??0)<Number(x.min??0)||Number(x.macDinh??0)>Number(x.max??100)))return say('Giá trị ban đầu và giới hạn chỉ số chưa hợp lệ.');
  if(d.canh[0]?.ketThucAn)return say('Cảnh đầu tiên không thể là kết thúc ẩn.');
- const keys=new Set((d.chiSo||[]).map(x=>x.ma));for(const c of d.canh){if(c.ketThucAn&&!(c.dkKetThuc||[]).length)return say('Kết thúc ẩn ở '+c.id+' cần ít nhất một điều kiện.');if(c.ketThucAn&&c.chon.length)return say('Cảnh kết thúc ẩn '+c.id+' không nên có lựa chọn đi tiếp.');for(const r of c.dkKetThuc||[])if(!keys.has(r.chiSo))return say('Điều kiện kết thúc ẩn ở '+c.id+' chưa hợp lệ.');for(const o of c.chon){if((o.dk||[]).some(x=>!keys.has(x.chiSo))||(o.hieuUng||[]).some(x=>!keys.has(x.chiSo)))return say('Có điều kiện/hiệu ứng chưa chọn chỉ số hợp lệ.')}}
+ const keys=new Set((d.chiSo||[]).map(x=>x.ma)),ids=new Set(d.canh.map(c=>c.id));for(const c of d.canh){if(c.ketThucAn&&!(c.dkKetThuc||[]).length)return say('Kết thúc ẩn ở '+c.id+' cần ít nhất một điều kiện.');if(c.ketThucAn&&c.chon.length)return say('Cảnh kết thúc ẩn '+c.id+' không nên có lựa chọn đi tiếp.');for(const r of c.dkKetThuc||[])if(!keys.has(r.chiSo)||!['>=','>','<=','<','=='].includes(r.phep))return say('Điều kiện kết thúc ẩn ở '+c.id+' chưa hợp lệ.');for(const o of c.chon){if(!ids.has(o.den))return say('Lựa chọn ở '+c.id+' chưa trỏ tới cảnh hợp lệ.');if((o.dk||[]).some(x=>!keys.has(x.chiSo)||!['>=','>','<=','<','=='].includes(x.phep))||(o.hieuUng||[]).some(x=>!keys.has(x.chiSo)||!['+','-','='].includes(x.phep)))return say('Có điều kiện/hiệu ứng chưa chọn chỉ số hợp lệ.')}}
  const col=db.collection('tuongtac'),ref=id?col.doc(id):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
  const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,chiSo:d.chiSo||[],canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now};
  say('Đang lưu...');
@@ -246,7 +314,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='pub'){if(d.congkhai)return save(false);
   if(d.canh.some(c=>!c.tin.some(t=>t.nd.trim())||c.chon.some(o=>!o.nd.trim()))||broken(d))return say('Chưa đăng được: có cảnh trống hoặc lựa chọn chưa nối.');
   if(!confirm('Đăng truyện cho mọi người chơi?'))return;return save(true)}if(a==='play')return play(d.canh[0].id,1);
- if(a==='addstat'){let n=d.chiSo.length+1;d.chiSo.push({ma:'chiSo'+n,ten:'Chỉ số '+n,macDinh:0,min:0,max:100})}
+ if(a==='addstat'){let n=d.chiSo.length+1;d.chiSo.push({ma:'chiSo'+n,ten:'Chỉ số '+n,macDinh:0,min:0,max:100,an:false})}
  if(a==='delstat'){const key=d.chiSo[i]?.ma;d.chiSo.splice(i,1);d.canh.forEach(c=>{c.dkKetThuc=(c.dkKetThuc||[]).filter(x=>x.chiSo!==key);c.chon.forEach(o=>{o.dk=(o.dk||[]).filter(x=>x.chiSo!==key);o.hieuUng=(o.hieuUng||[]).filter(x=>x.chiSo!==key)})})}
  if(a==='addrule'){const type=b.dataset.type,arr=type==='end'?(d.canh[i].dkKetThuc??=[]):(type==='dk'?(d.canh[i].chon[j].dk??=[]):(d.canh[i].chon[j].hieuUng??=[]));arr.push({chiSo:d.chiSo[0]?.ma||'',phep:type==='fx'?'+':'>=',giaTri:0})}
  if(a==='delrule'){const type=b.dataset.type,r=Number(b.dataset.r),arr=type==='end'?d.canh[i].dkKetThuc:(type==='dk'?d.canh[i].chon[j].dk:d.canh[i].chon[j].hieuUng);arr.splice(r,1)}
@@ -264,7 +332,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='delt')d.canh[i].tin.splice(j,1);
  if(a==='addo')d.canh[i].chon.push({nd:'',den:''});
  if(a==='delo')d.canh[i].chon.splice(j,1);
- if(a==='md'){const r=parse($('md').value);if(!r)return say('Không thấy cảnh nào (cần dòng bắt đầu bằng ##).');if(!confirm('Thấy '+r.canh.length+' cảnh, '+r.nv.length+' nhân vật, '+broken(r)+' lựa chọn chưa nối cảnh. Thay toàn bộ cảnh hiện có?'))return;Object.assign(d,r)}
+ if(a==='md'){try{const raw=extractAIJson($('md').value),candidate=normalizeAI(raw);reviewAI(candidate);return}catch(err){const r=parse($('md').value);if(!r)return say('Không đọc được JSON: '+err.message+'. Nếu dùng định dạng cũ, cần các dòng ## c1.');if(!confirm('Định dạng cũ: thấy '+r.canh.length+' cảnh, '+r.nv.length+' nhân vật, '+broken(r)+' lựa chọn chưa nối cảnh. Thay toàn bộ cảnh hiện có?'))return;Object.assign(d,r)}}
  mark();draw();});
 addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
 d=blank();draw();
