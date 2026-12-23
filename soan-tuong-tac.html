@@ -212,14 +212,14 @@ function play(cid,k){
 async function save(pub){
  if(!uid)return needLogin('soan-tuong-tac.html');
  if(!d.ten.trim())return say('Nhập tên truyện trước khi lưu.');
- let slot='';
+ let slot='',phien=0;
  if(!id&&d.truyenId){if(!d.chuongId)return say('Hãy chọn chương rồi bấm Chép prompt để gắn chương.');
-  for(let n=1;n<=MAXP&&!slot;n++){const k=d.truyenId+'_'+d.chuongId+'_'+n;if(!list[k])slot=k}
+  for(let n=1;n<=MAXP&&!slot;n++){const k=d.truyenId+'_'+d.chuongId+'_'+n;if(!list[k]){slot=k;phien=n}}
   if(!slot||same().length>=MAXP)return say('Chương này đã đủ '+MAXP+' phiên. Hãy xóa bớt một phiên.')}
  const col=db.collection('tuongtac'),ref=id?col.doc(id):slot?col.doc(slot):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
  const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now,chuongId:d.chuongId||'',chuongSo:d.chuongSo||0,ngayDang:d.ngayDang||'',lichAt:d.lich?firebase.firestore.Timestamp.fromMillis(d.lich):firebase.firestore.FieldValue.delete()};
  say('Đang lưu...');
- try{const old=list[id]?.biatruyen,was=!!list[id]?.congkhai;await upload();data.daDang=data.congkhai||!!list[id]?.daDang;data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';const bt=db.batch(),live=data.congkhai&&!was,others=live&&data.truyenId?same().filter(([k,x])=>x.congkhai):[];
+ try{const old=list[id]?.biatruyen,was=!!list[id]?.congkhai;await upload();data.daDang=data.congkhai||!!list[id]?.daDang;if(phien)data.phien=phien;data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';const bt=db.batch(),live=data.congkhai&&!was,others=live&&data.truyenId?same().filter(([k,x])=>x.congkhai):[];
   bt.set(ref,id?data:{...data,ngayTao:now},{merge:true});
   if(!data.truyenId&&!d.daDang&&(live||d.lich))bt.set(db.collection('tt_ngay').doc(uid+'_'+data.ngayDang),{ids:firebase.firestore.FieldValue.arrayUnion(ref.id)},{merge:true});
   if(live&&data.truyenId)bt.set(db.collection('tt_dang').doc(data.truyenId+'_'+data.chuongId),{truyenId:data.truyenId,chuongId:data.chuongId,id:ref.id,uid});
