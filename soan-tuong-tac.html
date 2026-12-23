@@ -21,28 +21,30 @@ img.av{object-fit:cover}.slot{flex:1;text-align:center;font-size:11px;cursor:poi
 .say{font:16px/1.6 'Noto Serif',serif;border:1px solid var(--line,#ddd);border-radius:14px;padding:8px 12px}
 @media(max-width:768px){#st{grid-template-columns:1fr}}
 .av{flex:none}#st #nvs input{flex:1;min-width:0}#st #nvs select{flex:1;min-width:0}
-#acts .s{display:none}
-@media(max-width:768px){
 body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 #acts{position:fixed;left:0;right:0;bottom:0;z-index:50;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
 #msg{grid-column:1/-1;font-size:12px;text-align:center}#msg:empty{display:none}
 #acts .b{padding:6px 0;text-align:center;font-size:12px;border-radius:12px}
 #acts .l{display:none}#acts .s{display:block}#acts i{display:block;font-style:normal;font-size:18px;line-height:1.3}
-#acts.typing{display:none}
-}
+#acts{padding-left:max(8px,calc(50% - 260px));padding-right:max(8px,calc(50% - 260px))}
+#acts .b{cursor:pointer}
+@media(max-width:768px){#acts.typing{display:none}}
+#tu{grid-column:1/-1;margin:0;border:2px solid #E9B35F}#tu summary{font-weight:700;font-size:16px;cursor:pointer}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
 <div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
 <h1>Studio tương tác</h1>
+<details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt → dán vào Gemini hoặc ChatGPT → chép kết quả vào ô “Dán kịch bản từ AI ngoài”.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
  <div class="box"><select id="mine"><option value="">Truyện mới</option></select>
   <div class="row"><label style="cursor:pointer;display:flex;gap:10px;align-items:center"><img id="bia" alt="" width="60" height="90" style="object-fit:cover;border-radius:8px;background:#8883"><span class="b">Chọn ảnh bìa</span><input type="file" accept="image/jpeg,image/png,image/webp" data-k="bia" hidden></label></div>
+  <small>Bìa: JPG, PNG, WebP; tối đa 5 MB; tối thiểu 200×300. Nên dùng ảnh dọc 2:3 có tên truyện, ảnh được cắt giữa về 600×900.</small>
   <div class="row"><input id="ten" maxlength="150" placeholder="Tên truyện"></div>
   <div class="row"><textarea id="bc" rows="3" maxlength="1000" placeholder="Bối cảnh mở đầu"></textarea></div></div>
- <details class="box" id="tu"><summary>Tạo từ truyện chữ</summary><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
- <div class="box"><b>Nhân vật</b><div id="nvs"></div><div class="row"><button class="b" data-a="addnv">Thêm nhân vật</button></div></div>
+ 
+ <div class="box"><b>Nhân vật</b><small style="display:block;margin-top:6px">Ảnh riêng: JPG, PNG, WebP; tối đa 5 MB mỗi ảnh; nên vuông từ 384×384, mặt ở giữa. 5 sắc thái nên cùng khung hình.</small><div id="nvs"></div><div class="row"><button class="b" data-a="addnv">Thêm nhân vật</button></div></div>
  <details class="box"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
 </div>
 <div><div id="canh"></div><button class="b" data-a="addc">Thêm cảnh</button></div>
@@ -63,7 +65,16 @@ const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const ST={thuong:['bình thường','🙂'],vui:['vui','😄'],buon:['buồn','😢'],gian:['giận','😠'],ngac:['ngạc nhiên','😮']};
 const BO={nu1:['Nữ 1','#f4c9d6'],nu2:['Nữ 2','#d9c9f4'],nu3:['Nữ 3','#f8dfb0'],nam1:['Nam 1','#bfd8f2'],nam2:['Nam 2','#c6e6cf'],nam3:['Nam 3','#d6d3cc'],rieng:['Ảnh của tôi','#d6d3cc']};
 const KEY='rp_tt_nhap';let tm;
-const FMT=`Chỉ trả về đúng định dạng: mỗi cảnh mở bằng "## c1"; lời thoại "Tên (vui): câu" với sắc thái bình thường, vui, buồn, giận, ngạc nhiên; dẫn truyện "Lời kể: ..."; người chơi "Bạn: ..."; lựa chọn "> Nội dung -> c2". Cảnh không có lựa chọn là kết thúc.`;
+const FMT=`YÊU CẦU BẮT BUỘC VỀ ĐẦU RA: chỉ trả về DUY NHẤT một khối mã (mở và đóng bằng ba dấu huyền), không chào hỏi, không giải thích, không hỏi lại. Bên trong khối mã viết đúng theo mẫu:
+## c1
+Lời kể: Bạn tỉnh dậy trong một tiệm sách cũ.
+Lan (vui): Cuối cùng bạn cũng dậy!
+Bạn: Đây là đâu?
+> Đi theo Lan -> c2
+> Ở lại -> c3
+## c2
+Lan (ngạc nhiên): Bạn tin mình thật sao?
+Quy tắc: mỗi cảnh mở bằng "## " và mã c1, c2, c3; mỗi câu một dòng theo dạng "Tên: câu"; sắc thái chỉ dùng: bình thường, vui, buồn, giận, ngạc nhiên; người chơi là "Bạn", dẫn truyện là "Lời kể"; lựa chọn viết "> Nội dung -> mã cảnh" và mọi mã được trỏ tới phải có cảnh; cảnh kết thúc thì không có lựa chọn. Viết 6 đến 10 cảnh, ít nhất 2 kết thúc.`;
 const stories={};let chs=[];
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({id,uid,d}))}catch(e){}};
 const drop=()=>{clearTimeout(tm);try{localStorage.removeItem(KEY)}catch(e){}};
@@ -115,7 +126,7 @@ function fromStory(){
  if(!g||!pickd.length)return say('Chọn truyện và ít nhất 1 chương.');
  const text=pickd.map(c=>(c.tenchuong||'')+'\n'+new DOMParser().parseFromString(String(c.noidung||'').replace(/<\/p>|<br\s*\/?>/g,'\n'),'text/html').body.textContent).join('\n\n');
  d.truyenId=sid;d.ten=d.ten||g.tentruyen||'';d.boiCanh=d.boiCanh||g.gioithieu||'';d.biatruyen=d.biatruyen||g.biatruyen||'';mark();draw();
- const t=`Dựa trên truyện dưới đây, hãy tự rút ra nhân vật, bối cảnh, mốc sự kiện rồi viết kịch bản truyện tương tác tiếng Việt, giữ đúng tính cách nhân vật, có ngã rẽ cho người chơi.\n${FMT}\n\nTRUYỆN: ${g.tentruyen}\n${text}`;
+ const t=`Dựa trên truyện dưới đây, hãy tự rút ra nhân vật, bối cảnh, mốc sự kiện rồi viết kịch bản truyện tương tác tiếng Việt, giữ đúng tính cách nhân vật, có ngã rẽ cho người chơi.\n${FMT}\n\nTRUYỆN: ${g.tentruyen}\n${text}\n\nHẾT TRUYỆN. Bây giờ hãy viết kịch bản ngay.\n${FMT}`;
  navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt ('+t.length.toLocaleString('vi-VN')+' ký tự). Dán vào AI ngoài.'),()=>say('Trình duyệt không cho chép.'));
 }
 $('tu').addEventListener('toggle',async()=>{
@@ -144,8 +155,9 @@ st.addEventListener('change',e=>{const x=e.target,{k,i}=x.dataset;
 const newId=()=>{let n=1;while(d.canh.some(c=>c.id==='c'+n))n++;return'c'+n};
 function parse(src){
  const nv=[...d.nv],canh=[];let c;
+ const block=src.match(/```[^\n]*\n([\s\S]*?)```/);if(block)src=block[1];
  for(let s of src.split('\n')){s=s.trim();if(!s)continue;let m;
-  if(m=s.match(/^##\s*(.+)/)){canh.push(c={id:m[1].trim(),tin:[],chon:[]});continue}
+  if(m=s.match(/^#{2,}\s*([^\s:.]+)/)){canh.push(c={id:m[1].trim(),tin:[],chon:[]});continue}
   if(!c)continue;
   if(m=s.match(/^>\s*(.+?)\s*(?:->|→)\s*([^\s(]+)\s*(\(.*\))?$/)){c.chon.push({nd:m[1],den:m[2],cs:m[3]||''});continue}
   m=s.replace(/\*\*/g,'').match(/^([^:(]{1,40}?)\s*(?:\(([^)]*)\))?\s*:\s*(.+)$/);
