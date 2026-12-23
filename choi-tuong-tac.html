@@ -30,7 +30,7 @@ const pg=document.getElementById('pg'),id=new URLSearchParams(location.search).g
 const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const ST={thuong:'🙂',vui:'😄',buon:'😢',gian:'😠',ngac:'😮'};
 const BO={nu1:'#f4c9d6',nu2:'#d9c9f4',nu3:'#f8dfb0',nam1:'#bfd8f2',nam2:'#c6e6cf',nam3:'#d6d3cc'};
-let d,way,k,staff=false;
+let d,way,k,staff=false,ME=null,PROFILE=null;
 const KEY='rp_tt_'+id;
 const line=t=>{
  if(t.ai==='Lời kể')return `<div class="tale">${h(t.nd)}</div>`;
@@ -44,7 +44,7 @@ function show(){
  const cur=scene(way[way.length-1]);
  const tin=way.flatMap((c,i)=>i<way.length-1?scene(c).tin:cur.tin.slice(0,k));
  const next=k<cur.tin.length?'<button class="b g" data-a="n">Tiếp</button>':cur.chon.length?cur.chon.map(o=>`<button class="b g" data-c="${h(o.den)}">${h(o.nd)}</button>`).join(''):'<b>Hết truyện</b>';
- pg.innerHTML=`<div id="top"><a class="b" href="choi-tuong-tac.html">Truyện khác</a><button class="b" data-a="r">Chơi lại</button>${staff&&d.congkhai?'<button class="b" data-a="hide">Gỡ truyện</button>':''}</div>
+ pg.innerHTML=`<div id="top"><a class="b" href="choi-tuong-tac.html">Truyện khác</a><button class="b" data-a="r">Chơi lại</button>${d.congkhai?'<button class="b" data-a="report">Báo cáo</button>':''}${staff&&d.congkhai?'<button class="b" data-a="hide">Gỡ truyện</button>':''}</div>
  <h1>${h(d.ten)}</h1><p>${h(d.boiCanh)}</p>${tin.map(line).join('')}<div id="go">${next}</div>`;
 }
 const restart=()=>{way=[d.canh[0].id];k=1;show()};
@@ -57,11 +57,8 @@ pg.onclick=async e=>{
 };
 async function start(){
  try{
-  if(!id){const tr=new URLSearchParams(location.search).get('truyen');let c=col.where('congkhai','==',true);if(tr)c=c.where('truyenId','==',tr);
-   const q=await c.limit(48).get();if(tr&&q.size===1)return location.replace('?id='+q.docs[0].id);
-   let docs=q.docs;if(tr)docs.sort((a,b)=>(a.data().chuongSo||0)-(b.data().chuongSo||0));else docs=docs.filter((x,i,a)=>!x.data().truyenId||a.findIndex(y=>y.data().truyenId===x.data().truyenId)===i);
-   const link=x=>!tr&&x.data().truyenId?'?truyen='+encodeURIComponent(x.data().truyenId):'?id='+x.id;
-   pg.innerHTML='<h1>Truyện tương tác</h1><a class="b g" href="soan-tuong-tac.html">Studio tương tác</a>'+(docs.map(x=>`<a class="it" href="${link(x)}"><b>${tr&&x.data().chuongSo?'Chương '+x.data().chuongSo+' · ':''}${h(x.data().ten)}</b><br>${h((x.data().boiCanh||'').slice(0,120))}</a>`).join('')||'<p>Chưa có truyện nào. Hãy đăng truyện đầu tiên.</p>');return}
+  if(!id){const q=await col.where('congkhai','==',true).limit(24).get();
+   pg.innerHTML='<h1>Truyện tương tác</h1><a class="b g" href="soan-tuong-tac.html">Studio tương tác</a>'+(q.docs.map(x=>`<a class="it" href="?id=${x.id}"><b>${h(x.data().ten)}</b><br>${h((x.data().boiCanh||'').slice(0,120))}</a>`).join('')||'<p>Chưa có truyện nào. Hãy đăng truyện đầu tiên.</p>');return}
   const s=await col.doc(id).get();d=s.data();
   if(!d||!d.canh?.length)throw 0;
   let p=null;try{p=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -70,7 +67,8 @@ async function start(){
 }
 let started=false;
 firebase.auth().onAuthStateChanged(async u=>{
- if(u){try{const a=await db.collection('tacgia').doc(u.uid).get();staff=['admin','chu_web'].includes(a.data()?.vaitro)}catch(e){}}
+ ME=u||null;PROFILE=null;staff=false;
+ if(u){try{const a=await db.collection('tacgia').doc(u.uid).get();PROFILE=a.exists?a.data():null;staff=['admin','chu_web'].includes(PROFILE?.vaitro)}catch(e){}}
  if(!started){started=true;start()}else if(d&&way)show();
 });
 })();
