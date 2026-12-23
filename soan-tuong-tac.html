@@ -219,14 +219,14 @@ async function save(pub){
  const col=db.collection('tuongtac'),ref=id?col.doc(id):slot?col.doc(slot):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
  const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now,chuongId:d.chuongId||'',chuongSo:d.chuongSo||0,ngayDang:d.ngayDang||'',lichAt:d.lich?firebase.firestore.Timestamp.fromMillis(d.lich):firebase.firestore.FieldValue.delete()};
  say('Đang lưu...');
- try{const old=list[id]?.biatruyen,was=!!list[id]?.congkhai;await upload();data.daDang=data.congkhai||!!d.daDang;data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';const bt=db.batch(),live=data.congkhai&&!was,others=live&&data.truyenId?same().filter(([k,x])=>x.congkhai):[];
+ try{const old=list[id]?.biatruyen,was=!!list[id]?.congkhai;await upload();data.daDang=data.congkhai||!!list[id]?.daDang;data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';const bt=db.batch(),live=data.congkhai&&!was,others=live&&data.truyenId?same().filter(([k,x])=>x.congkhai):[];
   bt.set(ref,id?data:{...data,ngayTao:now},{merge:true});
   if(!data.truyenId&&!d.daDang&&(live||d.lich))bt.set(db.collection('tt_ngay').doc(uid+'_'+data.ngayDang),{ids:firebase.firestore.FieldValue.arrayUnion(ref.id)},{merge:true});
   if(live&&data.truyenId)bt.set(db.collection('tt_dang').doc(data.truyenId+'_'+data.chuongId),{truyenId:data.truyenId,chuongId:data.chuongId,id:ref.id,uid});
   others.forEach(([k])=>bt.update(col.doc(k),{congkhai:false}));
   await bt.commit();others.forEach(([k,x])=>x.congkhai=false);if(!id)id=ref.id;d.congkhai=data.congkhai;d.daDang=data.daDang;
   if(old&&old!==data.biatruyen&&old.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:id,uid,lyDo:'thay_bia',taoAt:now}).catch(()=>{});dirty=false;drop();list[id]=copy(d);fill();draw();const n=broken(d);say('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(n?'. Còn '+n+' lựa chọn chưa nối cảnh.':'.'))}
- catch(e){say(e.code==='permission-denied'?'Máy chủ từ chối: có thể đã đủ '+MAXK+' truyện khung trong ngày, hoặc chưa đăng Rules mới.':'Chưa lưu được: '+e.message)}
+ catch(e){say(e.code==='permission-denied'?'Máy chủ từ chối ['+(data.congkhai?'đăng':data.lichAt&&d.lich?'hẹn':'lưu nháp')+' · '+(data.truyenId?'theo chương':'truyện khung')+' · '+(list[id]?'đã lưu':'mới')+']. Kiểm tra Rules, hoặc đã hết lượt trong ngày.':'Chưa lưu được: '+e.message)}
 }
 const list={};
 const day=ms=>new Date(ms+7*3600e3).toISOString().slice(0,10).replace(/-/g,'');
@@ -302,7 +302,7 @@ firebase.auth().onAuthStateChanged(async u=>{
  try{const c=(await db.collection('caidat').doc('tuongtac').get()).data()||{};MAXP=c.soPhien??10;MAXK=c.soKhungNgay??5}catch(e){}
  try{(await db.collection('tuongtac').where('tacgia_id','==',uid).limit(200).get()).forEach(s=>{const x=s.data();list[s.id]={...blank(),...x,lich:x.lichAt?.toMillis()||0}});
   (await db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()).forEach(x=>stories[x.id]=x.data());fill()}catch(e){console.warn(e)}
- try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&!dirty&&(!x.uid||x.uid===uid)){id=x.id;d=x.d;$('mine').value=id||'';draw();mark();say('Đã khôi phục bản chưa lưu.')}}catch(e){}
+ try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&!dirty&&(!x.uid||x.uid===uid)){id=list[x.id]?x.id:null;d=x.d;$('mine').value=id||'';draw();mark();say('Đã khôi phục bản chưa lưu.')}}catch(e){}
 });
 addEventListener('pagehide',()=>{if(dirty)keep()});
 })();
