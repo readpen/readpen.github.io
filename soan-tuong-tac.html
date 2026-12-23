@@ -30,22 +30,25 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 #acts .b{cursor:pointer}
 @media(max-width:768px){#acts.typing{display:none}}
 #tu{grid-column:1/-1;margin:0;border:2px solid #E9B35F}#tu summary{font-weight:700;font-size:16px;cursor:pointer}
+#dan{grid-column:1/-1;margin:0}#dan summary{font-weight:700;cursor:pointer}
 </style></head>
 <body><header id="hd"></header>
 <main id="st">
 <div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
 <h1>Studio tương tác</h1>
 <details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt → dán vào Gemini hoặc ChatGPT → chép kết quả vào ô “Dán kịch bản từ AI ngoài”.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
+<details class="box" id="dan"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
  <div class="box"><select id="mine"><option value="">Truyện mới</option></select>
+  <div class="row"><button class="b" data-a="undo">Bỏ thay đổi</button><button class="b" data-a="del" id="del" hidden>Xóa truyện</button></div>
   <div class="row"><label style="cursor:pointer;display:flex;gap:10px;align-items:center"><img id="bia" alt="" width="60" height="90" style="object-fit:cover;border-radius:8px;background:#8883"><span class="b">Chọn ảnh bìa</span><input type="file" accept="image/jpeg,image/png,image/webp" data-k="bia" hidden></label></div>
   <small>Bìa: JPG, PNG, WebP; tối đa 5 MB; tối thiểu 200×300. Nên dùng ảnh dọc 2:3 có tên truyện, ảnh được cắt giữa về 600×900.</small>
   <div class="row"><input id="ten" maxlength="150" placeholder="Tên truyện"></div>
   <div class="row"><textarea id="bc" rows="3" maxlength="1000" placeholder="Bối cảnh mở đầu"></textarea></div></div>
  
  <div class="box"><b>Nhân vật</b><small style="display:block;margin-top:6px">Ảnh riêng: JPG, PNG, WebP; tối đa 5 MB mỗi ảnh; nên vuông từ 384×384, mặt ở giữa. 5 sắc thái nên cùng khung hình.</small><div id="nvs"></div><div class="row"><button class="b" data-a="addnv">Thêm nhân vật</button></div></div>
- <details class="box"><summary>Dán kịch bản từ AI ngoài</summary><textarea id="md" rows="7" placeholder="## c1&#10;Lời kể: ...&#10;Lan (vui): ...&#10;> Lựa chọn -> c2"></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b" data-a="md">Đưa vào trang soạn</button></div></details>
+ 
 </div>
 <div><div id="canh"></div><button class="b" data-a="addc">Thêm cảnh</button></div>
 <div id="acts"><span id="msg" role="status"></span><button class="b" data-a="play"><span class="l">Chơi thử</span><span class="s"><i>▶</i>Thử</span></button><button class="b g" data-a="save"><span class="l">Lưu</span><span class="s"><i>💾</i>Lưu</span></button><button class="b g" data-a="pub" id="pub"><span class="l">Đăng truyện</span><span class="s"><i>⬆</i>Đăng</span></button><a class="b" style="text-decoration:none" href="choi-tuong-tac.html"><span class="l">Xem truyện đã đăng</span><span class="s"><i>👁</i>Xem</span></a></div>
@@ -86,6 +89,7 @@ const blank=()=>({ten:'',boiCanh:'',nv:[{ten:'Lan',bo:'nu1'}],canh:[{id:'c1',tin
 const opts=(a,v)=>a.map(([k,t])=>`<option value="${h(k)}"${k===v?' selected':''}>${h(t)}</option>`).join('');
 const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&&n.anh&&(n.anh[st]||n.anh.thuong);if(u)return `<img class="av" src="${h(u)}" alt="${h(ai+' '+ST[st][0])}">`;return `<span class="av" style="background:${n?BO[n.bo][1]:'#8883'}">${n?ST[st][1]:ai==='Bạn'?'🧑':'📖'}</span>`};
 function draw(){
+ $('del').hidden=!id;if($('goc').value&&$('goc').value!==d.truyenId){$('goc').value='';chs=[];$('chs').innerHTML=''}
  $('pub').innerHTML=d.congkhai?'<span class="l">Gỡ xuống</span><span class="s"><i>⬇</i>Gỡ</span>':'<span class="l">Đăng truyện</span><span class="s"><i>⬆</i>Đăng</span>';
  if(d.biatruyen)$('bia').src=d.biatruyen;else $('bia').removeAttribute('src');$('ten').value=d.ten;$('bc').value=d.boiCanh;
  $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}</div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
@@ -114,6 +118,27 @@ async function send(data,preset){
  const res=await fetch('https://api.cloudinary.com/v1_1/lbcmqtf4/image/upload',{method:'POST',body:f});
  if(!res.ok)throw new Error('tải ảnh lỗi');
  return(await res.json()).secure_url.replace('/upload/','/upload/f_auto,q_auto/');
+}
+function pickStory(sid){
+ const g=stories[sid];
+ if(g&&d.truyenId!==sid){
+  if((id||dirty)&&!confirm('Bắt đầu truyện tương tác mới từ “'+g.tentruyen+'”? Phần chưa lưu của bản đang soạn sẽ bị bỏ.')){$('goc').value=d.truyenId||'';return}
+  drop();id=null;$('mine').value='';
+  d={...blank(),truyenId:sid,ten:g.tentruyen||'',boiCanh:g.gioithieu||'',biatruyen:g.biatruyen||''};mark();draw();
+ }
+ chapters(sid);
+}
+async function discard(){
+ if(dirty&&!confirm('Bỏ mọi thay đổi chưa lưu?'))return;
+ drop();d=id&&list[id]?copy(list[id]):blank();dirty=false;$('goc').value='';chs=[];$('chs').innerHTML='';say('Đã bỏ thay đổi.');draw();
+}
+async function remove(){
+ if(!id||!confirm('Xóa hẳn truyện tương tác “'+d.ten+'”? Không khôi phục được.'))return;
+ const old=list[id]?.biatruyen,gone=id;
+ try{await db.collection('tuongtac').doc(gone).delete();
+  if(old?.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:gone,uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+  delete list[gone];$('mine').querySelector('option[value="'+gone+'"]')?.remove();drop();id=null;d=blank();dirty=false;$('mine').value='';say('Đã xóa.');draw()}
+ catch(e){say('Chưa xóa được: '+e.message)}
 }
 async function chapters(sid){
  chs=[];$('chs').innerHTML=sid?'Đang tải...':'';if(!sid)return;
@@ -149,7 +174,7 @@ st.addEventListener('change',e=>{const x=e.target,{k,i}=x.dataset;
  if(x.id==='mine')return open_(x.value);
  if(k==='file')return pick(x);
  if(k==='bia')return cover(x);
- if(x.id==='goc')return chapters(x.value);
+ if(x.id==='goc')return pickStory(x.value);
  if(k==='nvten'){const n=d.nv[i],v=x.value.trim();if(v&&!['Lời kể','Bạn'].includes(v)&&!d.nv.some(y=>y.ten===v)){d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten)t.ai=v}));n.ten=v;mark()}draw()}
  if(['ai','st','nvbo'].includes(k))draw();});
 const newId=()=>{let n=1;while(d.canh.some(c=>c.id==='c'+n))n++;return'c'+n};
@@ -201,6 +226,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}
  if(a==='copy'){const t=`Viết truyện tương tác tiếng Việt. Tên: ${d.ten}. Bối cảnh: ${d.boiCanh}. Nhân vật: ${d.nv.map(n=>n.ten).join(', ')}.\n${FMT}`;return navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt.'),()=>say('Trình duyệt không cho chép.'))}
  if(a==='tao')return fromStory();
+ if(a==='undo')return discard();
+ if(a==='del')return remove();
  if(a==='addc')d.canh.push({id:newId(),tin:[{ai:'Lời kể',st:'thuong',nd:''}],chon:[]});
  if(a==='delc'){if(!confirm('Xóa cảnh này?'))return;d.canh.splice(i,1)}
  if(a==='addt')d.canh[i].tin.push({ai:d.nv[0]?.ten||'Lời kể',st:'thuong',nd:''});
