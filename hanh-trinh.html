@@ -18,13 +18,28 @@
 .reader-body{font:16px/1.8 'Noto Serif',serif}.r-tale{white-space:pre-wrap;margin:18px 0}.r-line{display:flex;gap:12px;align-items:flex-start;margin:18px 0}.r-line img{width:46px;height:46px;object-fit:cover;border-radius:50%;flex:none}.r-say{white-space:pre-wrap;flex:1}.r-say b{font-family:'Be Vietnam Pro',sans-serif;font-size:14px}.r-choice{margin:14px 0 18px 58px;padding:11px 14px;border-left:3px solid var(--gold);background:var(--surface);border-radius:0 10px 10px 0;white-space:pre-wrap}.r-effect{font:13px/1.6 'Be Vietnam Pro',sans-serif;color:var(--mute);margin:6px 0 0}.r-stats{border-top:1px solid var(--line);margin-top:28px;padding-top:18px}.r-stats h3{font:700 17px 'Noto Serif',serif;margin:0 0 10px}.r-stats p{font-size:13px;color:var(--text2);margin:5px 0}
 @media(max-width:600px){#page{padding:16px 12px 36px}.head h1{font-size:23px}.reader-panel{padding:14px 14px 36px}.reader-title{font-size:21px}.r-choice{margin-left:12px}}
 </style></head>
-<body><header id="hd"></header><main id="page"><div class="loading">Đang tải hành trình độc giả...</div></main><footer id="footer"></footer>
+<body><header id="hd"></header>
+<script>
+// Hiển thị lỗi trực tiếp trên trang để dễ chẩn đoán khi Console không hiện thông báo.
+window.addEventListener('error',function(e){
+  const p=document.getElementById('page');
+  if(p) p.insertAdjacentHTML('afterbegin','<div style="margin:12px 0;padding:12px;border:1px solid #c66;border-radius:10px;background:#fff0f0;color:#8b1e1e;font:13px/1.6 sans-serif"><b>Lỗi JavaScript:</b> '+String(e.message||'Không rõ lỗi').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'<br><small>'+String(e.filename||'')+' · dòng '+String(e.lineno||'')+'</small></div>');
+});
+window.addEventListener('unhandledrejection',function(e){
+  const p=document.getElementById('page');
+  const r=e.reason||{};
+  if(p) p.insertAdjacentHTML('afterbegin','<div style="margin:12px 0;padding:12px;border:1px solid #c66;border-radius:10px;background:#fff0f0;color:#8b1e1e;font:13px/1.6 sans-serif"><b>Lỗi tác vụ:</b> '+String(r.code||'')+' '+String(r.message||r).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>');
+});
+</script><main id="page"><div class="loading">Đang tải hành trình độc giả...</div></main><footer id="footer"></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=11"></script>
 <script>
-mountLayout();
+try { if(typeof mountLayout==='function') mountLayout(); }
+catch(layoutError) {
+  document.getElementById('page').innerHTML='<div class="empty" style="text-align:left"><b>Không khởi tạo được giao diện ReadPen.</b><br>'+String(layoutError.message||layoutError).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>';
+}
 (()=>{
 const page=document.getElementById('page'),params=new URLSearchParams(location.search),ID=params.get('id'),TYPE=params.get('type')==='tuongtac'?'tuongtac':'khotruyen';
 const field=TYPE==='tuongtac'?'tuongTacId':'truyenId';
@@ -40,7 +55,13 @@ async function loadPage(reset=false){if(loading)return;loading=true;const box=do
   const snap=await q.get();const rows=snap.docs.map(d=>({id:d.id,...d.data()}));if(!reset&&rows.length)box.insertAdjacentHTML('beforeend',rows.map(renderCard).join(''));else if(rows.length)box.innerHTML=rows.map(renderCard).join('');else if(reset)box.innerHTML='<div class="empty">Tác phẩm này chưa có hành trình độc giả nào được xuất bản.</div>';
   if(rows.length){last=snap.docs[snap.docs.length-1];workTitle=rows[0].tenTacPham||rows[0].tenKichBan||workTitle;document.getElementById('workTitle').textContent=workTitle}
   more=snap.docs.length===20;btn.style.display=more?'block':'none';
- }catch(e){console.error('Không tải được hành trình:',e);box.innerHTML='<div class="empty">Chưa tải được danh sách hành trình. Vui lòng thử tải lại trang.</div>';btn.style.display='none'}finally{loading=false}}
+ }catch(e){
+  console.error('Không tải được hành trình:',e);
+  const code=e&&e.code?String(e.code):'Không có mã lỗi';
+  const message=e&&e.message?String(e.message):String(e);
+  box.innerHTML='<div class="empty" style="text-align:left"><b>Chưa tải được danh sách hành trình.</b><br><br><b>Mã lỗi:</b> '+h(code)+'<br><b>Chi tiết:</b> '+h(message)+'<br><br><small>Thông tin kiểm tra: collection=phienchoi · trường='+h(field)+' · ID='+h(ID||'trống')+' · Firestore='+(typeof db!=='undefined'&&db?'đã khởi tạo':'chưa khởi tạo')+'</small></div>';
+  btn.style.display='none'
+ }finally{loading=false}}
 function renderEvent(x){if(typeof x==='string')return `<div class="r-tale">${h(x)}</div>`;if(!x||typeof x!=='object')return '';
  if(x.loai==='lua_chon'){const effects=Array.isArray(x.tacDongChiSo)?x.tacDongChiSo:[];return `<div class="r-choice"><b>Lựa chọn:</b> ${h(x.luaChon||x.luaChonDaChon||'')}${effects.length?`<div class="r-effect">${effects.map(z=>`${h(z.ten||'Chỉ số')}: ${Number(z.thayDoi)>0?'+':''}${Number(z.thayDoi)||0} → ${Number(z.giaTri)||0}`).join(' · ')}</div>`:''}</div>`}
  const who=x.ai||x.nhanVat||x.nguoiNoi||'Lời kể',body=x.nd??x.noiDung??x.text??'';if(who==='Lời kể')return `<div class="r-tale">${h(body)}</div>`;
