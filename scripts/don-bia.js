@@ -15,7 +15,8 @@ const publicId = url => {
   for (const d of r.docs) {
     const url = d.data().url, id = publicId(url);
     if (!id) { await d.ref.delete(); continue; }
-    const dung = !(await db.collection('khotruyen').where('biatruyen', '==', url).limit(1).get()).empty || !(await db.collection('tacgia').where('anhdaidien', '==', url).limit(1).get()).empty;
+    const dung = !(await db.collection('khotruyen').where('biatruyen', '==', url).limit(1).get()).empty || !(await db.collection('tacgia').where('anhdaidien', '==', url).limit(1).get()).empty
+      || !(await db.collection('tuongtac').where('biatruyen', '==', url).limit(1).get()).empty;
     if (dung) { await d.ref.delete(); giu++; continue; }
     const res = await fetch(`https://api.cloudinary.com/v1_1/${cloud}/resources/image/upload?public_ids[]=${encodeURIComponent(id)}`, { method: 'DELETE', headers: { Authorization: 'Basic ' + Buffer.from(key + ':' + sec).toString('base64') } });
     const j = await res.json().catch(() => ({}));
