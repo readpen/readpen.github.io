@@ -23,7 +23,7 @@ const Q={doc:()=>base().orderBy('luotDoc','desc').limit(MAX).get().then(r=>r.doc
 moi:()=>base().orderBy('chuongMoiNhatAt','desc').limit(200).get().then(r=>r.docs.filter(d=>(d.data().soChuong||0)<10).slice(0,MAX)),
 hoanthanh:()=>base().where('trangthai','==','Hoàn thành').orderBy('luotDoc','desc').limit(MAX).get().then(r=>r.docs)};
 async function fetchTab(t){
-  if(t==='tuongtac'){const q=await db.collection('tuongtac').where('congkhai','==',true).limit(MAX).get(),ms=r=>r.capNhatAt?.toMillis?.()||0;return{rows:q.docs.map(d=>({id:d.id,...d.data(),_f:1})).sort((a,b)=>ms(b)-ms(a))}}
+  if(t==='tuongtac'){const q=await db.collection('tuongtac').where('congkhai','==',true).limit(MAX).get(),ms=r=>r.capNhatAt?.toMillis?.()||0;return{rows:q.docs.map(d=>({id:d.id,...d.data(),_f:1})).sort((a,b)=>ms(b)-ms(a)).filter((x,i,a)=>!x.truyenId||a.findIndex(y=>y.truyenId===x.truyenId)===i)}}
   try{const b=await db.collection('bangxephang').doc(t).get();
     if(b.exists&&(b.data().danhSach||[]).length){const x=b.data();let rows=x.danhSach.map(r=>({id:r.id,tentruyen:r.ten,biatruyen:r.bia||r.biatruyen||'',theloai:r.theLoai,au:r.tacGia,luotDoc:r.luotDoc,pen:r.pen}));if(t==='moi')rows=await bu(rows);return{at:x.capNhatAt,rows}}}catch(e){console.warn('bangxephang',e)}
   if(t==='vinhdanh')return{rows:[]};
@@ -53,7 +53,7 @@ async function load(t){
 }
 function paint(){
   const rows=cur.rows.filter(r=>!r._x).slice(0,MAX),n=g('note');
-  g('grid').innerHTML=rows.slice(0,shown).map(s=>tab==='tuongtac'?`<a class="tt" href="choi-tuong-tac.html?id=${encodeURIComponent(s.id)}"><div>${s.biatruyen?`<img src="${esc(s.biatruyen)}" alt="" style="width:100%;height:100%;object-fit:cover">`:esc(s.ten)}</div><b>${esc(s.ten)}</b></a>`:cardHtml({...s,pen:PEN[s.id]},s.au)).join('');
+  g('grid').innerHTML=rows.slice(0,shown).map(s=>tab==='tuongtac'?`<a class="tt" href="choi-tuong-tac.html?${s.truyenId?'truyen='+encodeURIComponent(s.truyenId):'id='+encodeURIComponent(s.id)}"><div>${s.biatruyen?`<img src="${esc(s.biatruyen)}" alt="" style="width:100%;height:100%;object-fit:cover">`:esc(s.ten)}</div><b>${esc(s.ten)}</b></a>`:cardHtml({...s,pen:PEN[s.id]},s.au)).join('');
   n.style.display=rows.length?'none':'block';n.textContent='Chưa có truyện nào.';
   g('more').innerHTML=rows.length>shown?'<button class="more" id="mr">Xem thêm</button>':'';
   const m=g('mr');if(m)m.onclick=()=>{shown+=PER;show()};
