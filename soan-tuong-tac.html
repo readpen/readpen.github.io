@@ -99,7 +99,7 @@ function draw(){
  ${c.tin.map((t,j)=>`<div class="line">${face(t.ai,t.st)}<div><div class="row" style="margin:0"><select data-k="ai" data-i="${i}" data-j="${j}">${opts(who,t.ai)}</select>${d.nv.some(n=>n.ten===t.ai)?`<select data-k="st" data-i="${i}" data-j="${j}">${opts(sts,t.st)}</select>`:''}<button class="b" data-a="delt" data-i="${i}" data-j="${j}" aria-label="Xóa tin">✕</button></div><div class="row"><textarea rows="2" data-k="nd" data-i="${i}" data-j="${j}" placeholder="Nội dung">${h(t.nd)}</textarea></div></div></div>`).join('')}
  ${c.chon.map((o,j)=>`<div class="box" style="padding:9px;margin-top:10px"><div class="row" style="margin:0"><input data-k="cnd" data-i="${i}" data-j="${j}" value="${h(o.nd)}" placeholder="Nội dung lựa chọn"><select style="max-width:130px" data-k="den" data-i="${i}" data-j="${j}">${opts(ids,o.den)}</select><button class="b" data-a="delo" data-i="${i}" data-j="${j}" aria-label="Xóa lựa chọn">✕</button></div><div class="rule-box">${condRows(o.dk||[],i,j,'dk')}${condRows(o.hieuUng||[],i,j,'fx')}</div></div>`).join('')}
  <div class="rule-box"><label><input type="checkbox" data-k="ketthucan" data-i="${i}" ${c.ketThucAn?'checked':''} style="width:auto"> <b>Kết thúc ẩn</b></label><small style="display:block">Chỉ mở khi người chơi thỏa mãn các điều kiện dưới đây.</small>${c.ketThucAn?condRows(c.dkKetThuc||[],i,-1,'end'):''}</div>
- <div class="row"><button class="b" data-a="addt" data-i="${i}">Thêm tin</button><button class="b" data-a="addo" data-i="${i}">Thêm lựa chọn</button></div></section>`).join('');
+ <div class="row"><button class="b" data-ai="${i}">✨ AI viết cảnh này</button><button class="b" data-a="addt" data-i="${i}">Thêm tin</button><button class="b" data-a="addo" data-i="${i}">Thêm lựa chọn</button></div></section>`).join('');
 }
 const say=m=>$('msg').textContent=m;
 async function pick(x){
@@ -158,26 +158,67 @@ function fromStory(){
 }
 const API=(location.hostname.endsWith('netlify.app')?'':'https://readpen.netlify.app')+'/.netlify/functions/tao-kichban';
 let yc=null;
+// Gọi máy chủ; hỏi trước khi trừ Ink; giữ nguyên mã yêu cầu khi mất mạng để không bị trừ hai lần
+async function goiMayChu(khoa,than,bao,xong){
+ if(yc?.khoa!==khoa)yc={khoa,ma:db.collection('tuongtac').doc().id};
+ try{
+  let dongYInk;
+  for(;;){
+   const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await firebase.auth().currentUser.getIdToken()},body:JSON.stringify({...than,ma:yc.ma,dongY:true,dongYInk})});
+   const o=await r.json();
+   if(r.ok){yc=null;xong(o);return true}
+   if(o.canDongY&&confirm(o.loi+' Bạn đồng ý dùng Ink?')){dongYInk=o.canDongY;continue}
+   if(!o.dang)yc=null;
+   bao(o.loi);return false;
+  }
+ }catch(e){console.warn(e);bao('Tạo bằng AI đang tạm ngưng hoặc mất mạng. Bấm lại sau, hoặc dùng cách chép prompt.');return false}
+}
 $('aitao').onclick=async()=>{
  const sid=$('goc').value,ids=[...$('chs').querySelectorAll('input:checked')].map(x=>chs[x.value].id);
  if(!sid||ids.length<1||ids.length>3)return say('Chọn truyện và từ 1 đến 3 chương.');
  if(!$('dy').checked)return say('Hãy tích ô đồng ý gửi nội dung cho AI.');
- const khoa=sid+ids.join(),btn=$('aitao');
- if(yc?.khoa!==khoa)yc={khoa,ma:db.collection('tuongtac').doc().id};
- btn.disabled=true;say('AI đang viết, có thể mất gần 1 phút...');
- try{
-  let dongYInk;
-  for(;;){
-   const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await firebase.auth().currentUser.getIdToken()},body:JSON.stringify({ma:yc.ma,truyenId:sid,chuongIds:ids,dongY:true,dongYInk})});
-   const o=await r.json();
-   if(r.ok){yc=null;$('md').value=o.kichban;$('dan').open=true;say('Đã tạo xong. Xem đề xuất trước khi áp dụng.');$('dan').querySelector('[data-a="md"]').click();return}
-   if(o.canDongY&&confirm(o.loi+' Bạn đồng ý dùng Ink?')){dongYInk=o.canDongY;continue}
-   if(!o.dang)yc=null;
-   return say(o.loi);
-  }
- }catch(e){console.warn(e);say('Tạo bằng AI đang tạm ngưng hoặc mất mạng. Bấm lại sau, hoặc dùng cách chép prompt.')}
- finally{btn.disabled=false}
+ const btn=$('aitao');btn.disabled=true;say('AI đang viết, có thể mất gần 1 phút...');
+ await goiMayChu(sid+ids.join(),{truyenId:sid,chuongIds:ids},say,o=>{$('md').value=o.kichban;$('dan').open=true;say('Đã tạo xong. Xem đề xuất trước khi áp dụng.');$('dan').querySelector('[data-a="md"]').click()});
+ btn.disabled=false;
 };
+// AI viết từng cảnh: hỏi gợi ý -> gọi máy chủ -> xem trước -> áp dụng
+function hop(html){
+ document.getElementById('aiReview')?.remove();
+ const m=document.createElement('div');m.className='ai-review';m.id='aiReview';
+ m.innerHTML=`<section class="ai-card" role="dialog" aria-modal="true">${html}</section>`;document.body.appendChild(m);return m;
+}
+function nguCanhCanh(i,goiY){
+ const c=d.canh[i],loi=x=>x.tin.filter(t=>t.nd).map(t=>t.ai+': '+t.nd).join('\n');
+ const truoc=d.canh.flatMap(p=>p.chon.filter(o=>o.den===c.id).map(o=>`[Cảnh ${p.id}]\n${loi(p).slice(-1500)}\nNgười chơi chọn: ${o.nd}`)).slice(0,3).join('\n\n');
+ return `TÊN: ${d.ten}\nBỐI CẢNH: ${d.boiCanh}\nNHÂN VẬT: ${d.nv.map(n=>n.ten).join(', ')}\nCHỈ SỐ: ${(d.chiSo||[]).map(x=>x.ma+' ('+x.ten+')').join(', ')||'không có'}\n\nDẪN ĐẾN CẢNH NÀY:\n${truoc||'(cảnh đầu hoặc chưa nối)'}\n\nCẢNH ${c.id} ĐÃ CÓ:\n${loi(c).slice(-2000)||'(trống)'}\nLựa chọn đã có: ${c.chon.map(o=>o.nd).join(' | ')||'chưa có'}${c.ketThucAn?'\nĐây là cảnh kết thúc, không tạo lựa chọn.':''}\n\nGỢI Ý CỦA TÁC GIẢ: ${goiY||'(không có)'}`.slice(0,8000);
+}
+function locCanh(x){
+ const ai=['Lời kể','Bạn',...d.nv.map(n=>n.ten)],ma=new Set((d.chiSo||[]).map(z=>z.ma));
+ const luat=(a,ops)=>(Array.isArray(a)?a:[]).filter(r=>ma.has(r.chiSo)&&ops.includes(r.phep)&&Number.isFinite(Number(r.giaTri))).map(r=>({chiSo:r.chiSo,phep:r.phep,giaTri:Number(r.giaTri)}));
+ return{tin:(Array.isArray(x.tin)?x.tin:[]).filter(t=>t&&t.nd).map(t=>({ai:ai.includes(t.ai)?t.ai:'Lời kể',st:ST[t.st]?t.st:'thuong',nd:String(t.nd)})),
+  chon:(Array.isArray(x.chon)?x.chon:[]).filter(o=>o&&o.nd).slice(0,3).map(o=>({nd:String(o.nd),den:'',dk:luat(o.dk,['>=','>','<=','<','==']),hieuUng:luat(o.hieuUng,['+','-','='])}))};
+}
+function duyetCanh(c,kq){
+ const chon=c.ketThucAn?[]:kq.chon;
+ const m=hop(`<h2>Đề xuất cho cảnh ${h(c.id)}</h2>${kq.tin.map(t=>`<p><b>${h(t.ai)}:</b> ${h(t.nd)}</p>`).join('')}${chon.length?'<p><b>Lựa chọn</b> (tự nối cảnh đến sau khi thêm)</p>'+chon.map(o=>`<p>➜ ${h(o.nd)}${[...o.dk,...o.hieuUng].map(r=>` <small>[${h(r.chiSo+' '+r.phep+' '+r.giaTri)}]</small>`).join('')}</p>`).join(''):''}<div class="ai-actions"><button class="b" id="aiBo">Bỏ</button><button class="b g" id="aiThem">Thêm vào cảnh</button></div>`);
+ m.querySelector('#aiBo').onclick=()=>{if(confirm('Bỏ đề xuất này? Lượt đã dùng không được tính lại.'))m.remove()};
+ m.querySelector('#aiThem').onclick=()=>{if(!d.canh.includes(c))return m.remove();if(c.tin.every(t=>!t.nd.trim()))c.tin=[];c.tin.push(...kq.tin);c.chon.push(...chon);mark();m.remove();draw();say('Đã thêm vào cảnh '+c.id+'. Nhớ nối cảnh đến và lưu.')};
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-ai]');if(!b)return;
+ if(!uid)return needLogin('soan-tuong-tac.html');
+ const i=Number(b.dataset.ai),c=d.canh[i];
+ const m=hop(`<h2>AI viết cảnh ${h(c.id)}</h2><p>Gợi ý của bạn (có thể để trống)</p><textarea id="aiGoiY" rows="4" maxlength="500" style="width:100%" placeholder="Ví dụ: Lan phát hiện lá thư, căng thẳng, 2 lựa chọn"></textarea><p><label><input type="checkbox" id="aiDongY" style="width:auto"> Tôi đồng ý gửi bối cảnh, nội dung cảnh và gợi ý cho Google Gemini. Ở gói miễn phí, Google có thể dùng và cho người đọc nội dung này để cải thiện sản phẩm.</label></p><p id="aiBao" role="status"></p><div class="ai-actions"><button class="b" id="aiDong">Đóng</button><button class="b g" id="aiViet">Viết cảnh</button></div>`);
+ const q=s=>m.querySelector(s),bao=t=>q('#aiBao').textContent=t;
+ q('#aiDong').onclick=()=>m.remove();
+ q('#aiViet').onclick=async()=>{
+  if(!q('#aiDongY').checked)return bao('Hãy tích ô đồng ý.');
+  q('#aiViet').disabled=q('#aiDong').disabled=true;bao('AI đang viết...');
+  const nguCanh=nguCanhCanh(i,q('#aiGoiY').value.trim());
+  const xong=await goiMayChu(nguCanh,{kieu:'canh',nguCanh},bao,o=>{const kq=locCanh(JSON.parse(o.kichban));if(!kq.tin.length)return bao('AI trả về cảnh trống.');duyetCanh(c,kq)});
+  if(!xong&&m.isConnected)q('#aiViet').disabled=q('#aiDong').disabled=false;
+ };
+});
 $('tu').addEventListener('toggle',async()=>{
  if(!$('tu').open||!uid||$('goc').length>1)return;
  try{(await db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()).forEach(x=>{stories[x.id]=x.data();$('goc').add(new Option(x.data().tentruyen,x.id))})}catch(e){say('Không tải được truyện của bạn.')}
