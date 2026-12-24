@@ -43,7 +43,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 <main id="st">
 <div style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
 <h1>Studio tương tác</h1>
-<details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt gửi AI ngoài. AI sẽ tạo kịch bản kèm chỉ số, điều kiện, hiệu ứng và kết thúc ẩn (nếu phù hợp). Dán kết quả JSON vào ô bên dưới để xem trước và duyệt.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><div class="row"><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
+<details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt gửi AI ngoài. AI sẽ tạo kịch bản kèm chỉ số, điều kiện, hiệu ứng và kết thúc ẩn (nếu phù hợp). Dán kết quả JSON vào ô bên dưới để xem trước và duyệt.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><p><label><input type="checkbox" id="dy" style="width:auto"> Tôi đồng ý gửi nội dung chương đã chọn cho Google Gemini. Ở gói miễn phí, Google có thể dùng và cho người đọc nội dung này để cải thiện sản phẩm.</label></p><div class="row"><button class="b g" id="aitao">Tạo ngay bằng AI</button><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
 <details class="box" id="dan"><summary>Dán kết quả từ AI ngoài</summary><p><small>Dán nguyên JSON AI trả về. ReadPen sẽ kiểm tra và hiển thị bảng đề xuất trước khi đưa vào bản soạn.</small></p><textarea id="md" rows="8" placeholder="Dán JSON kịch bản tương tác do AI tạo tại đây..."></textarea><div class="row"><button class="b" data-a="copy">Chép prompt mẫu</button><button class="b g" data-a="md">Phân tích và xem đề xuất</button></div></details>
 <p style="grid-column:1/-1;margin:-10px 0 0">Dựng nhân vật, cảnh và ngã rẽ để người đọc tự chọn đường đi.</p>
 <div>
@@ -66,7 +66,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=11"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/dinhdang.js?v=1"></script><script src="js/layout.js?v=11"></script>
 <script>
 mountLayout({lite:true});
 (()=>{
@@ -76,43 +76,6 @@ const h=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;
 const ST={thuong:['bình thường','🙂'],vui:['vui','😄'],buon:['buồn','😢'],gian:['giận','😠'],ngac:['ngạc nhiên','😮']};
 const BO={nu1:['Nữ 1','#f4c9d6'],nu2:['Nữ 2','#d9c9f4'],nu3:['Nữ 3','#f8dfb0'],nam1:['Nam 1','#bfd8f2'],nam2:['Nam 2','#c6e6cf'],nam3:['Nam 3','#d6d3cc'],rieng:['Ảnh của tôi','#d6d3cc']};
 const KEY='rp_tt_nhap';let tm;
-const FMT=`YÊU CẦU ĐẦU RA: Chỉ trả về DUY NHẤT một đối tượng JSON hợp lệ, không Markdown, không bọc JSON trong khối mã và không giải thích bên ngoài JSON. Không bỏ sót nội dung truyện quan trọng. Không tự ý thay đổi tên, quan hệ, tính cách, sự kiện hoặc kết cục đã có trong truyện nguồn. Được sáng tạo các nhánh lựa chọn hợp lý nhưng phải nhất quán với truyện.
-
-MỤC TIÊU: Chuyển truyện thành kịch bản tương tác tiếng Việt có nhánh lựa chọn. Đồng thời tự thiết kế cơ chế trò chơi phù hợp, nhưng không nhồi chỉ số nếu truyện không cần. Hãy tự quyết định:
-- Chỉ số người chơi cần có; mỗi chỉ số có mã không dấu camelCase, tên tiếng Việt, macDinh, min, max, an (true nếu là chỉ số ẩn, false nếu hiển thị), vaLyDo (giải thích ngắn mục đích của chỉ số).
-- Điều kiện lựa chọn dk; hiệu ứng hieuUng làm tăng (+), giảm (-) hoặc gán (=) chỉ số.
-- Kết thúc ẩn: đánh dấu ketThucAn=true và đặt dkKetThuc có ít nhất một điều kiện.
-- Không cần chỉ số ẩn nếu không tạo thêm giá trị cho trải nghiệm. Chỉ số ẩn không được nhắc trực tiếp trong lời thoại hoặc giao diện người chơi.
-- Các điều kiện phải có khả năng đạt được qua những lựa chọn trước đó; không tạo điều kiện bất khả thi hoặc nhánh cụt ngoài ý muốn.
-- Mọi den phải trỏ tới một cảnh tồn tại. Cảnh kết thúc thông thường không có lựa chọn. Cảnh kết thúc ẩn cũng không có lựa chọn đi tiếp.
-
-CẤU TRÚC JSON BẮT BUỘC:
-{
-  "format": "readpen-interactive-v2",
-  "ten": "Tên truyện",
-  "boiCanh": "Bối cảnh mở đầu ngắn",
-  "nv": [{"ten":"Lan","bo":"nu1"}],
-  "chiSo": [{"ma":"linhCam","ten":"Linh cảm","macDinh":50,"min":0,"max":100,"an":false,"vaLyDo":"Giúp nhận ra manh mối."}],
-  "canh": [{
-    "id":"c1",
-    "tin":[{"ai":"Lời kể","st":"thuong","nd":"Nội dung"}],
-    "chon":[{"nd":"Lựa chọn","den":"c2","dk":[{"chiSo":"linhCam","phep":">=","giaTri":60}],"hieuUng":[{"chiSo":"linhCam","phep":"+","giaTri":10}]}],
-    "ketThucAn":false,
-    "dkKetThuc":[]
-  }]
-}
-
-QUY TẮC DỮ LIỆU:
-- nv.bo chỉ dùng: nu1, nu2, nu3, nam1, nam2, nam3, rieng. Nếu không có ảnh riêng thì chọn nu1/nam1 phù hợp.
-- tin.ai là tên nhân vật đã khai báo trong nv, hoặc "Lời kể", hoặc "Bạn". tin.st chỉ dùng: thuong, vui, buon, gian, ngac.
-- Mỗi cảnh có id duy nhất dạng c1, c2...; tin là mảng lời kể/lời thoại; chon là mảng lựa chọn.
-- dk và dkKetThuc dùng phep: >=, >, <=, <, ==. Mỗi điều kiện phải tham chiếu đúng mã trong chiSo.
-- hieuUng dùng phep: +, -, =. Mỗi hiệu ứng phải tham chiếu đúng mã trong chiSo.
-- Nếu không có điều kiện hoặc hiệu ứng, dùng mảng rỗng []. Nếu không dùng chỉ số, chiSo là [].
-- Mỗi chỉ số có macDinh nằm trong khoảng min..max; min mặc định 0, max mặc định 100. Mã chỉ số không trùng nhau.
-- Cảnh đầu tiên không được là kết thúc ẩn. Kết thúc ẩn phải có dkKetThuc không rỗng và không có chon.
-- Viết 6–10 cảnh nếu độ dài truyện cho phép; có ít nhất 2 kết thúc khác nhau nếu phù hợp. Không kéo dài hoặc bịa tình tiết vô lý chỉ để đủ số cảnh.
-- Chỉ xuất JSON đúng cấu trúc trên. Trước khi trả lời, tự kiểm tra JSON hợp lệ, mã cảnh, mã chỉ số, điều kiện, hiệu ứng và các đích den.`;
 const stories={};let chs=[];
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({id,uid,d}))}catch(e){}};
 const drop=()=>{clearTimeout(tm);try{localStorage.removeItem(KEY)}catch(e){}};
@@ -182,7 +145,7 @@ async function remove(){
 async function chapters(sid){
  chs=[];$('chs').innerHTML=sid?'Đang tải...':'';if(!sid)return;
  try{const q=await db.collection('khotruyen').doc(sid).collection('chuong').get();
-  chs=q.docs.map(c=>c.data()).filter(c=>(c.trangthaichuong||'da_xuat_ban')==='da_xuat_ban').sort((a,b)=>(a.thutu||0)-(b.thutu||0));
+  chs=q.docs.map(c=>({id:c.id,...c.data()})).filter(c=>(c.trangthaichuong||'da_xuat_ban')==='da_xuat_ban').sort((a,b)=>(a.thutu||0)-(b.thutu||0));
   $('chs').innerHTML=chs.map((c,i)=>`<label class="row"><input type="checkbox" value="${i}" style="width:auto">${h(c.tenchuong||'Chương '+(i+1))}</label>`).join('')||'Truyện chưa có chương đã đăng.'}catch(e){$('chs').textContent='Không tải được chương.'}
 }
 function fromStory(){
@@ -193,6 +156,28 @@ function fromStory(){
  const t=`Dựa trên truyện dưới đây, hãy tự rút ra nhân vật, bối cảnh, mốc sự kiện rồi viết kịch bản truyện tương tác tiếng Việt, giữ đúng tính cách nhân vật, có ngã rẽ cho người chơi.\n${FMT}\n\nTRUYỆN: ${g.tentruyen}\n${text}\n\nHẾT TRUYỆN. Bây giờ hãy viết kịch bản ngay.\n${FMT}`;
  navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt ('+t.length.toLocaleString('vi-VN')+' ký tự). Dán vào AI ngoài.'),()=>say('Trình duyệt không cho chép.'));
 }
+const API=(location.hostname.endsWith('netlify.app')?'':'https://readpen.netlify.app')+'/.netlify/functions/tao-kichban';
+let yc=null;
+$('aitao').onclick=async()=>{
+ const sid=$('goc').value,ids=[...$('chs').querySelectorAll('input:checked')].map(x=>chs[x.value].id);
+ if(!sid||ids.length<1||ids.length>3)return say('Chọn truyện và từ 1 đến 3 chương.');
+ if(!$('dy').checked)return say('Hãy tích ô đồng ý gửi nội dung cho AI.');
+ const khoa=sid+ids.join(),btn=$('aitao');
+ if(yc?.khoa!==khoa)yc={khoa,ma:db.collection('tuongtac').doc().id};
+ btn.disabled=true;say('AI đang viết, có thể mất gần 1 phút...');
+ try{
+  let dongYInk;
+  for(;;){
+   const r=await fetch(API,{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+await firebase.auth().currentUser.getIdToken()},body:JSON.stringify({ma:yc.ma,truyenId:sid,chuongIds:ids,dongY:true,dongYInk})});
+   const o=await r.json();
+   if(r.ok){yc=null;$('md').value=o.kichban;$('dan').open=true;say('Đã tạo xong. Xem đề xuất trước khi áp dụng.');$('dan').querySelector('[data-a="md"]').click();return}
+   if(o.canDongY&&confirm(o.loi+' Bạn đồng ý dùng Ink?')){dongYInk=o.canDongY;continue}
+   if(!o.dang)yc=null;
+   return say(o.loi);
+  }
+ }catch(e){console.warn(e);say('Tạo bằng AI đang tạm ngưng hoặc mất mạng. Bấm lại sau, hoặc dùng cách chép prompt.')}
+ finally{btn.disabled=false}
+};
 $('tu').addEventListener('toggle',async()=>{
  if(!$('tu').open||!uid||$('goc').length>1)return;
  try{(await db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()).forEach(x=>{stories[x.id]=x.data();$('goc').add(new Option(x.data().tentruyen,x.id))})}catch(e){say('Không tải được truyện của bạn.')}
