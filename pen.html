@@ -60,8 +60,8 @@ async function loadInk(){
     const [k,c]=await Promise.all([vid.get(),db.collection('caidat').doc('ink').get()]);
     const K=k.data()||{},C=c.data()||{},rate=C.inkMoiUSD??1000,mua=K.inkMua||0,tang=K.inkTang??K.soDu??0;
     el.innerHTML=`<div class="bal">${tang+mua}</div><div class="note">Ink hiện có.</div>${row('Ink được tặng',tang)}${row('Ink mua',mua)}`
-    +(C.batMienPhi===false?'':`<h2>Miễn phí</h2>${row('Lượt dùng AI mỗi ngày (kịch bản hoặc từng cảnh)',C.mienPhiNgay??2)}`)
-    +(C.batInk===true?`<h2>Dùng Ink</h2>${row('1 lần tạo kịch bản',(C.giaKichBan??50)+' Ink')}${row('1 lần AI viết một cảnh',(C.giaCanh??10)+' Ink')}${row('Tóm tắt canon 1 chương',(C.giaCanonChuong??10)+' Ink')}${row('Tỷ giá',rate.toLocaleString('vi-VN')+' Ink = 1 USD')}<p class="note">Ink tặng được trừ trước. Muốn nạp Ink, hãy <a href="lien-he.html">liên hệ ReadPen</a>.</p>`:'<p class="note">Tính năng dùng Ink sắp mở.</p>')
+    +(C.batMienPhi===false?'':`<h2>Miễn phí</h2>${row('Lượt viết bằng AI mỗi ngày (kịch bản hoặc từng cảnh)',C.mienPhiNgay??2)}${row('Câu tự gõ khi chơi mỗi ngày',C.choiMienPhi??10)}`)
+    +(C.batInk===true?`<h2>Dùng Ink</h2>${row('1 lần tạo kịch bản',(C.giaKichBan??50)+' Ink')}${row('1 lần AI viết một cảnh',(C.giaCanh??10)+' Ink')}${row('1 câu tự gõ khi chơi',(C.giaCauChoi??1)+' Ink')}${row('Tóm tắt canon 1 chương',(C.giaCanonChuong??10)+' Ink')}${row('Tỷ giá',rate.toLocaleString('vi-VN')+' Ink = 1 USD')}<p class="note">Ink tặng được trừ trước. Muốn nạp Ink, hãy <a href="lien-he.html">liên hệ ReadPen</a>.</p>`:'<p class="note">Tính năng dùng Ink sắp mở.</p>')
     +'<h2>Lịch sử giao dịch</h2><div id="gd" class="note">Đang tải...</div><h2>Lịch sử sử dụng</h2><div id="sd" class="note">Đang tải...</div>';
     inkHistory(vid);
   }catch(e){console.warn(e);el.textContent='Chưa tải được Ink.'}

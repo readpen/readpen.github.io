@@ -52,7 +52,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
   <div class="row"><label style="cursor:pointer;display:flex;gap:10px;align-items:center"><img id="bia" alt="" width="60" height="90" style="object-fit:cover;border-radius:8px;background:#8883"><span class="b">Chọn ảnh bìa</span><input type="file" accept="image/jpeg,image/png,image/webp" data-k="bia" hidden></label></div>
   <small>Bìa: JPG, PNG, WebP; tối đa 5 MB; tối thiểu 200×300. Nên dùng ảnh dọc 2:3 có tên truyện, ảnh được cắt giữa về 600×900.</small>
   <div class="row"><input id="ten" maxlength="150" placeholder="Tên truyện"></div>
-  <div class="row"><textarea id="bc" rows="3" maxlength="1000" placeholder="Bối cảnh mở đầu"></textarea></div></div>
+  <div class="row"><textarea id="bc" rows="3" maxlength="1000" placeholder="Bối cảnh mở đầu"></textarea></div><p><label><input type="checkbox" id="tg" style="width:auto"> Cho người chơi tự gõ hành động. Nội dung cảnh sẽ được gửi cho Google Gemini khi họ chơi.</label></p></div>
  
  <div class="box"><b>Nhân vật</b><small style="display:block;margin-top:6px">Ảnh riêng: JPG, PNG, WebP; tối đa 5 MB mỗi ảnh; nên vuông từ 384×384, mặt ở giữa. 5 sắc thái nên cùng khung hình.</small><div id="nvs"></div><div class="row"><button class="b" data-a="addnv">Thêm nhân vật</button></div></div>
  <div class="box"><b>🎮 Chỉ số người chơi</b><p><small>Khai báo các chỉ số riêng của truyện. Ví dụ: sinhLuc, tien, niemTin. Giá trị mặc định được khôi phục khi chơi lại.</small></p><div id="stats"></div><div class="row"><button class="b" data-a="addstat">+ Thêm chỉ số</button></div></div>
@@ -91,7 +91,7 @@ const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&
 function draw(){
  $('del').hidden=!id;if($('goc').value&&$('goc').value!==d.truyenId){$('goc').value='';chs=[];$('chs').innerHTML=''}
  $('pub').innerHTML=d.congkhai?'<span class="l">Gỡ xuống</span><span class="s"><i>⬇</i>Gỡ</span>':'<span class="l">Đăng truyện</span><span class="s"><i>⬆</i>Đăng</span>';
- if(d.biatruyen)$('bia').src=d.biatruyen;else $('bia').removeAttribute('src');$('ten').value=d.ten;$('bc').value=d.boiCanh;
+ if(d.biatruyen)$('bia').src=d.biatruyen;else $('bia').removeAttribute('src');$('ten').value=d.ten;$('bc').value=d.boiCanh;$('tg').checked=!!d.choTuGo;
  $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}</div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
  $('stats').innerHTML=(d.chiSo||[]).map((x,i)=>`<div class="statrow"><input data-k="statten" data-i="${i}" value="${h(x.ten)}" placeholder="Tên chỉ số" aria-label="Tên chỉ số"><input data-k="statma" data-i="${i}" value="${h(x.ma)}" placeholder="maChiSo" aria-label="Mã chỉ số"><input type="number" data-k="statmacdinh" data-i="${i}" value="${h(x.macDinh??0)}" title="Giá trị ban đầu" placeholder="Đầu"><input type="number" data-k="statmin" data-i="${i}" value="${h(x.min??0)}" title="Giá trị tối thiểu" placeholder="Min"><input type="number" data-k="statmax" data-i="${i}" value="${h(x.max??100)}" title="Giá trị tối đa" placeholder="Max"><label class="stat-hidden"><input type="checkbox" data-k="statan" data-i="${i}" ${x.an?'checked':''} style="width:auto">Ẩn</label><button class="b" data-a="delstat" data-i="${i}" aria-label="Xóa chỉ số">×</button></div>${x.vaLyDo?`<small style="display:block;margin:3px 0 0;color:var(--mute)">${h(x.vaLyDo)}</small>`:''}`).join('')||'<small>Chưa có chỉ số. AI có thể đề xuất khi tạo kịch bản.</small>';
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
@@ -219,6 +219,7 @@ document.addEventListener('click',e=>{
   if(!xong&&m.isConnected)q('#aiViet').disabled=q('#aiDong').disabled=false;
  };
 });
+$('tg').onchange=e=>{d.choTuGo=e.target.checked;mark()};
 $('tu').addEventListener('toggle',async()=>{
  if(!$('tu').open||!uid||$('goc').length>1)return;
  try{(await db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()).forEach(x=>{stories[x.id]=x.data();$('goc').add(new Option(x.data().tentruyen,x.id))})}catch(e){say('Không tải được truyện của bạn.')}
@@ -324,7 +325,7 @@ async function save(pub){
  if(d.canh[0]?.ketThucAn)return say('Cảnh đầu tiên không thể là kết thúc ẩn.');
  const keys=new Set((d.chiSo||[]).map(x=>x.ma)),ids=new Set(d.canh.map(c=>c.id));for(const c of d.canh){if(c.ketThucAn&&!(c.dkKetThuc||[]).length)return say('Kết thúc ẩn ở '+c.id+' cần ít nhất một điều kiện.');if(c.ketThucAn&&c.chon.length)return say('Cảnh kết thúc ẩn '+c.id+' không nên có lựa chọn đi tiếp.');for(const r of c.dkKetThuc||[])if(!keys.has(r.chiSo)||!['>=','>','<=','<','=='].includes(r.phep))return say('Điều kiện kết thúc ẩn ở '+c.id+' chưa hợp lệ.');for(const o of c.chon){if(!ids.has(o.den))return say('Lựa chọn ở '+c.id+' chưa trỏ tới cảnh hợp lệ.');if((o.dk||[]).some(x=>!keys.has(x.chiSo)||!['>=','>','<=','<','=='].includes(x.phep))||(o.hieuUng||[]).some(x=>!keys.has(x.chiSo)||!['+','-','='].includes(x.phep)))return say('Có điều kiện/hiệu ứng chưa chọn chỉ số hợp lệ.')}}
  const col=db.collection('tuongtac'),ref=id?col.doc(id):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
- const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,chiSo:d.chiSo||[],canh:d.canh,congkhai:pub??!!d.congkhai,capNhatAt:now};
+ const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,chiSo:d.chiSo||[],canh:d.canh,choTuGo:!!d.choTuGo,congkhai:pub??!!d.congkhai,capNhatAt:now};
  say('Đang lưu...');
  try{const old=list[id]?.biatruyen;await upload();data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';await ref.set(id?data:{...data,ngayTao:now},{merge:true});if(!id){id=ref.id;$('mine').add(new Option(data.ten,id,true,true))}d.congkhai=data.congkhai;
   if(old&&old!==data.biatruyen&&old.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:id,uid,lyDo:'thay_bia',taoAt:now}).catch(()=>{});dirty=false;drop();list[id]=copy(d);draw();const n=broken(d);say('Đã lưu lúc '+new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'})+(n?'. Còn '+n+' lựa chọn chưa nối cảnh.':'.'))}
