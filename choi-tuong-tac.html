@@ -15,6 +15,8 @@
 #top{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}#hud{border:1px solid var(--line,#ddd);background:var(--surface,#fff);border-radius:14px;padding:12px;margin:14px 0}
 .stat{margin:7px 0}.stathead{display:flex;justify-content:space-between;font:600 13px 'Be Vietnam Pro',sans-serif}.meter{height:8px;border-radius:99px;background:var(--line,#ddd);overflow:hidden;margin-top:4px}.meter>i{display:block;height:100%;background:#D5A34B}
 .choice-note{font-size:13px;color:var(--muted,#777);margin:4px 0 0}.publish-note{font-size:13px;line-height:1.6;color:var(--muted,#777);margin:8px 0}.b:disabled{opacity:.55;cursor:not-allowed}
+.rp{margin-top:12px;padding:14px;border:1px solid var(--line,#ddd);border-radius:14px;background:var(--surface,#fff)}
+.rp h3{margin:0 0 10px}.rp label{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:14px}.rp textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid var(--line,#ddd);border-radius:10px;background:transparent;color:inherit;font:14px 'Be Vietnam Pro',sans-serif;margin:8px 0}.rp .actions{display:flex;gap:8px;flex-wrap:wrap}
 </style></head>
 <body><header id="hd"></header><main id="pg">Đang tải...</main><footer id="footer"></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -29,7 +31,7 @@ let id=params.get('id');
 const h=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
 const ST={thuong:'🙂',vui:'😄',buon:'😢',gian:'😠',ngac:'😮'};
 const BO={nu1:'#f4c9d6',nu2:'#d9c9f4',nu3:'#f8dfb0',nam1:'#bfd8f2',nam2:'#c6e6cf',nam3:'#d6d3cc'};
-let d,way,k,staff=false,ME=null,PROFILE=null,storyDoc=null,journeyEvents=[],journeyComplete=false,published=false;
+let d,way,k,staff=false,isChuWeb=false,canDelete=false,ME=null,PROFILE=null,storyDoc=null,journeyEvents=[],journeyComplete=false,published=false;
 let KEY='rp_tt_'+id;
 const line=t=>{
  if(t.ai==='Lời kể')return `<div class="tale">${h(t.nd)}</div>`;
@@ -103,7 +105,8 @@ function show(){
  const available=(cur.chon||[]).filter(allowed);
  const next=k<cur.tin.length?'<button class="b g" data-a="n">Tiếp</button>':available.length?available.map((o,j)=>`<button class="b g" data-c="${h(o.den)}" data-choice="${j}">${h(o.nd)}</button>`).join(''):(cur.chon||[]).length?'<p class="choice-note">Bạn chưa đủ điều kiện để thực hiện những lựa chọn còn lại.</p>':'<b>Hết truyện</b>';
  const publish=journeyComplete?(published?'<p class="publish-note">Hành trình này đã được xuất bản hoặc tài khoản đã có hành trình cho tác phẩm này.</p>':ME?'<button class="b g" data-a="publish">Xuất bản hành trình của tôi</button><p class="publish-note">Chỉ lưu hành trình khi anh/chị chủ động bấm xuất bản. Mỗi tài khoản chỉ có một hành trình cho tác phẩm này.</p>':'<p class="publish-note">Đăng nhập để xuất bản hành trình này. Tiến trình chơi vẫn được lưu trên thiết bị.</p>') : '';
- pg.innerHTML=`<div id="top"><a class="b" href="choi-tuong-tac.html">Truyện khác</a><button class="b" data-a="r">Chơi lại</button>${d.congkhai?'<button class="b" data-a="report">Báo cáo</button>':''}${staff&&d.congkhai?'<button class="b" data-a="hide">Gỡ truyện</button>':''}</div>
+ canDelete=isChuWeb||!!(ME&&d.tacgia_id===ME.uid);
+ pg.innerHTML=`<div id="top"><a class="b" href="choi-tuong-tac.html">Truyện khác</a><button class="b" data-a="r">Chơi lại</button>${d.congkhai?'<button class="b" data-a="report">Báo cáo</button>':''}${staff&&d.congkhai?'<button class="b" data-a="hide">Ẩn truyện</button>':''}${isChuWeb&&!d.congkhai&&d.anBoi===true?'<button class="b" data-a="restore">Khôi phục truyện</button>':''}${canDelete?'<button class="b" data-a="delete">Xóa vĩnh viễn</button>':''}</div>
  <h1>${h(d.ten)}</h1><p>${h(d.boiCanh)}</p>${hud()}${tin.map(line).join('')}<div id="go">${next}${k>=cur.tin.length&&(cur.chon||[]).length?oGo():''}${publish}</div>`;
  const oc=document.getElementById('cau');if(oc){oc.oninput=()=>nhap=oc.value;oc.onkeydown=e=>{if(e.key==='Enter')guiCau()}}
 }
@@ -134,11 +137,41 @@ async function publishJourney(){
   await ref.set(journey);published=true;saveLocal();show();alert('Đã xuất bản hành trình thành công!');
  }catch(err){console.error(err);if(button){button.disabled=false;button.textContent='Xuất bản hành trình của tôi'}alert(err.code==='permission-denied'?'Không thể xuất bản. Có thể tài khoản đang bị hạn chế, tác phẩm chưa công khai hoặc Firestore Rules chưa được cập nhật.':('Chưa xuất bản được: '+(err.message||'Lỗi không xác định')))}
 }
+function report(){
+ if(!ME||!PROFILE||!PROFILE.daXacNhan18){sessionStorage.setItem('rp_pending',JSON.stringify({url:location.href}));openLogin();return}
+ const m=modal(`<div class="rp"><button class="x" aria-label="Đóng">×</button><h3>Báo cáo truyện tương tác</h3>${[['dao_van','Đạo văn'],['noi_dung_cam','Nội dung cấm'],['spam','Spam'],['sai_the_loai','Sai thể loại'],['khac','Khác']].map((x,i)=>`<label><input type="radio" name="rp-ly" value="${x[0]}" ${i?'':'checked'}> ${x[1]}</label>`).join('')}<textarea id="rp-ghi-chu" rows="3" maxlength="500" placeholder="Ghi chú bổ sung (không bắt buộc)"></textarea><div class="actions"><button class="b g" id="rp-send">Gửi báo cáo</button></div></div>`);
+ m.querySelector('.x').onclick=closeModal;
+ m.querySelector('#rp-send').onclick=async()=>{
+  const send=m.querySelector('#rp-send'),lyDo=m.querySelector('input[name="rp-ly"]:checked')?.value,ghiChu=m.querySelector('#rp-ghi-chu').value.trim();
+  if(!lyDo)return alert('Anh/chị hãy chọn lý do báo cáo.');
+  send.disabled=true;send.textContent='Đang gửi...';
+  try{
+   const ref=db.collection('baocao').doc(`${ME.uid}_tt_${id}`);
+   // Ghi trực tiếp: Rules chỉ cho CREATE, nên tài liệu trùng ID tự bị từ chối mà không cần đọc tài liệu chưa tồn tại.
+   await ref.set({loai:'tuongtac',tuongTacId:id,lyDo,ghiChu,nguoiBaoCao:ME.uid,trangThai:'moi',taoAt:firebase.firestore.FieldValue.serverTimestamp()});
+   closeModal();alert('Cảm ơn bạn. Báo cáo đã được gửi để ReadPen xem xét.');
+  }catch(err){console.error('report tuongtac',err);send.disabled=false;send.textContent='Gửi báo cáo';alert(err.code==='permission-denied'?'Báo cáo này có thể đã được gửi trước đó, hoặc Firestore Rules chưa được cập nhật đúng.':'Chưa gửi được báo cáo. Vui lòng thử lại.');}
+ };
+}
+async function deleteStory(){
+ if(!canDelete)return;
+ const who=isChuWeb?'Với quyền chủ web, anh/chị có thể xóa vĩnh viễn truyện này.': 'Đây là tác phẩm của bạn; thao tác xóa vĩnh viễn không thể hoàn tác.';
+ if(!confirm(who+'\n\nXóa truyện tương tác “'+(d.ten||'')+'” ngay bây giờ?'))return;
+ try{
+  const old=d.biatruyen;await col.doc(id).delete();
+  if(old&&String(old).includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:id,uid:ME.uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+  try{localStorage.removeItem(KEY)}catch(e){}
+  alert('Đã xóa vĩnh viễn truyện tương tác.');location.href='choi-tuong-tac.html';
+ }catch(err){console.error('delete tuongtac',err);alert('Chưa xóa được: '+(err.code==='permission-denied'?'Firestore Rules chưa cấp quyền xóa cho chuweb.':err.message));}
+}
 pg.onclick=async e=>{
  const b=e.target.closest('button');if(!b||dangGui)return;const{a,c}=b.dataset;
  if(a==='gui')return guiCau();
  if(a==='r')return restart();if(a==='publish')return publishJourney();
- if(a==='hide'){if(!confirm('Gỡ truyện này khỏi mục truyện tương tác?'))return;try{await col.doc(id).update({congkhai:false,anBoi:true});d.congkhai=false;show()}catch(err){alert('Chưa gỡ được: '+err.message)}return}
+ if(a==='report')return report();
+ if(a==='delete')return deleteStory();
+ if(a==='restore'){if(!isChuWeb||d.congkhai||d.anBoi!==true)return;if(!confirm('Khôi phục truyện này và cho phép độc giả truy cập công khai?'))return;try{await col.doc(id).update({congkhai:true,anBoi:false,anBoiUid:firebase.firestore.FieldValue.delete(),anBoiTen:firebase.firestore.FieldValue.delete(),anBoiLyDo:firebase.firestore.FieldValue.delete(),anBoiAt:firebase.firestore.FieldValue.delete(),anLogId:firebase.firestore.FieldValue.delete()});d.congkhai=true;d.anBoi=false;show();alert('Đã khôi phục truyện.')}catch(err){console.error('restore tuongtac',err);alert('Chưa khôi phục được: '+err.message)}return}
+ if(a==='hide'){if(!staff||!d.congkhai)return;const lyDo=prompt('Nhập lý do ẩn truyện (ít nhất 5 ký tự):');if(lyDo===null)return;if(lyDo.trim().length<5)return alert('Lý do cần ít nhất 5 ký tự.');try{const logRef=db.collection('nhatky').doc();const batch=db.batch();batch.set(logRef,{adminUid:ME.uid,adminTen:PROFILE?.butdanh||ME.displayName||'Quản trị viên',hanhDong:'an_truyen_tuong_tac',doiTuong:id,tenDoiTuong:d.ten||'',lyDo:lyDo.trim(),taoAt:firebase.firestore.FieldValue.serverTimestamp(),daKhoiPhuc:false});batch.update(col.doc(id),{congkhai:false,anBoi:true,anBoiUid:ME.uid,anBoiTen:PROFILE?.butdanh||ME.displayName||'Quản trị viên',anBoiLyDo:lyDo.trim(),anBoiAt:firebase.firestore.FieldValue.serverTimestamp(),anLogId:logRef.id});await batch.commit();d.congkhai=false;show();alert('Đã ẩn truyện. Dữ liệu tác phẩm vẫn được giữ nguyên.')}catch(err){console.error('hide tuongtac',err);alert(err.code==='permission-denied'?'Chưa có quyền ẩn hoặc Rules chưa được cập nhật.':('Chưa ẩn được: '+err.message))}return}
  if(a==='n')k++;else if(c!==undefined){const cur=scene(way[way.length-1]),available=(cur?.chon||[]).filter(allowed),o=available[Number(b.dataset.choice)];if(!o||o.den!==c)return show();if(!scene(c))return alert('Cảnh này chưa được viết.');
   baoChoi='';chonNhanh(cur,o);
  }
@@ -146,8 +179,12 @@ pg.onclick=async e=>{
 };
 async function start(){
  try{
-  if(!id&&truyen){const q=await col.where('truyenId','==',truyen).where('congkhai','==',true).limit(1).get();if(q.empty)throw 0;id=q.docs[0].id;KEY='rp_tt_'+id}
-  if(!id){const q=await col.where('congkhai','==',true).limit(24).get();pg.innerHTML='<h1>Truyện tương tác</h1><a class="b g" href="soan-tuong-tac.html">Studio tương tác</a>'+(q.docs.map(x=>`<a class="it" href="?id=${x.id}"><b>${h(x.data().ten)}</b><br>${h((x.data().boiCanh||'').slice(0,120))}</a>`).join('')||'<p>Chưa có truyện nào. Hãy đăng truyện đầu tiên.</p>');return}
+  if(!id){const tr=new URLSearchParams(location.search).get('truyen');let c=col.where('congkhai','==',true);if(tr)c=c.where('truyenId','==',tr);
+   const q=await c.limit(48).get();if(tr&&q.size===1)return location.replace('?id='+q.docs[0].id);
+   
+   let docs=q.docs;if(tr)docs.sort((a,b)=>(a.data().chuongSo||0)-(b.data().chuongSo||0));else docs=docs.filter((x,i,a)=>!x.data().truyenId||a.findIndex(y=>y.data().truyenId===x.data().truyenId)===i);
+   const link=x=>!tr&&x.data().truyenId?'?truyen='+encodeURIComponent(x.data().truyenId):'?id='+x.id;
+   pg.innerHTML='<h1>Truyện tương tác</h1><a class="b g" href="soan-tuong-tac.html">Studio tương tác</a>'+(docs.map(x=>`<a class="it" href="${link(x)}"><b>${tr&&x.data().chuongSo?'Chương '+x.data().chuongSo+' · ':''}${h(x.data().ten)}</b><br>${h((x.data().boiCanh||'').slice(0,120))}</a>`).join('')||'<p>Chưa có truyện nào. Hãy đăng truyện đầu tiên.</p>');return}
   const s=await col.doc(id).get();d=s.data();if(!d||!d.canh?.length)throw 0;
   if(d.truyenId){try{const st=await db.collection('khotruyen').doc(d.truyenId).get();storyDoc=st.exists?st.data():null}catch(e){}}
   let p=null;try{p=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -156,8 +193,8 @@ async function start(){
 }
 let started=false;
 firebase.auth().onAuthStateChanged(async u=>{
- ME=u||null;PROFILE=null;staff=false;
- if(u){try{const a=await db.collection('tacgia').doc(u.uid).get();PROFILE=a.exists?a.data():null;staff=['admin','chu_web'].includes(PROFILE?.vaitro)}catch(e){}}
+ ME=u||null;PROFILE=null;staff=false;isChuWeb=false;
+ if(u){try{const a=await db.collection('tacgia').doc(u.uid).get();PROFILE=a.exists?a.data():null;const cw=await db.collection('caidat').doc('chuweb').get();isChuWeb=cw.exists&&cw.data().uid===u.uid;staff=isChuWeb||PROFILE?.vaitro==='admin'}catch(e){}}
  if(!started){started=true;start()}else if(d&&way)show();
 });
 })();
