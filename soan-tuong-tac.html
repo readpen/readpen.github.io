@@ -158,7 +158,7 @@ function tree(){
  const g={};
  Object.entries(list).forEach(([k,x])=>(g[x.truyenId||'']??=[]).push([k,x]));
  const row=([k,x])=>`<div class="it"><span style="flex:1;min-width:150px">${h(x.ten)}<br><small>${x.congkhai?'● Đang đăng':x.lich?'⏰ Hẹn '+new Date(x.lich).toLocaleString('vi-VN'):'Bản nháp'}</small></span><button class="b" data-a="edit" data-k="${k}">Sửa</button>${x.congkhai?`<a class="b" style="text-decoration:none" href="choi-tuong-tac.html?id=${k}">Chơi</a>`:''}<button class="b" data-a="rm" data-k="${k}">Xóa</button></div>`;
- $('ds').innerHTML='<p><button class="b g" data-a="new">+ Truyện mới</button></p>'+(Object.entries(g).map(([t,a])=>{
+ $('ds').innerHTML=(Object.entries(g).map(([t,a])=>{
   a.sort((p,q)=>(p[1].chuongSo||0)-(q[1].chuongSo||0));
   const ch={};a.forEach(e=>(ch[e[1].chuongSo||0]??=[]).push(e));
   const body=t?Object.entries(ch).map(([n,v])=>`<h4>${+n?'Chương '+n:'Chưa gắn chương'} · ${v.length}/${MAXP} phiên</h4>${v.map(row).join('')}`).join(''):a.map(row).join('');
@@ -249,10 +249,12 @@ document.addEventListener('click',e=>{
  };
 });
 $('tg').onchange=e=>{d.choTuGo=e.target.checked;mark()};
-$('tu').addEventListener('toggle',async()=>{
- if(!$('tu').open||!uid||$('goc').length>1)return;
- try{(await db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()).forEach(x=>{stories[x.id]=x.data();$('goc').add(new Option(x.data().tentruyen,x.id))})}catch(e){say('Không tải được truyện của bạn.')}
-});
+// Tải truyện chữ của tác giả một lần, dùng cho ô chọn truyện và tên nhóm trong danh sách
+let dangTai=null;
+const napTruyen=()=>dangTai??=db.collection('khotruyen').where('tacgia_id','==',uid).limit(50).get()
+ .then(q=>q.forEach(x=>{stories[x.id]=x.data();$('goc').add(new Option(x.data().tentruyen,x.id))}))
+ .catch(e=>{dangTai=null;say('Không tải được truyện của bạn.')});
+$('tu').addEventListener('toggle',()=>{if($('tu').open&&uid)napTruyen()});
 async function upload(){
  if(d.biatruyen?.startsWith('data:'))d.biatruyen=await send(d.biatruyen,'nhandu_bia');
  for(const n of d.nv){if(n.bo!=='rieng')continue;for(const k in n.anh||{}){if(!n.anh[k].startsWith('data:'))continue;
@@ -422,9 +424,9 @@ const typing=e=>e.target.matches('textarea,input:not([type=file])');
 st.addEventListener('focusin',e=>{if(typing(e))$('acts').classList.add('typing')});
 st.addEventListener('focusout',e=>{if(typing(e))$('acts').classList.remove('typing')});
 firebase.auth().onAuthStateChanged(async u=>{
- uid=u?u.uid:null;$('mine').length=1;if(!u)return;
+ uid=u?u.uid:null;$('mine').length=1;$('goc').length=1;dangTai=null;if(!u)return;
  try{const c=(await db.collection('caidat').doc('tuongtac').get()).data()||{};MAXP=c.soPhien??10;MAXK=c.soKhungNgay??5}catch(e){}
- try{(await db.collection('tuongtac').where('tacgia_id','==',uid).limit(200).get()).forEach(s=>{const x=s.data();list[s.id]={...blank(),...x,lich:x.lichAt?.toMillis()||0};$('mine').add(new Option(x.ten,s.id))});tree()}catch(e){console.warn(e)}
+ try{(await db.collection('tuongtac').where('tacgia_id','==',uid).limit(200).get()).forEach(s=>{const x=s.data();list[s.id]={...blank(),...x,lich:x.lichAt?.toMillis()||0};$('mine').add(new Option(x.ten,s.id))});tree();napTruyen().then(tree)}catch(e){console.warn(e)}
  try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&!dirty&&(!x.uid||x.uid===uid)){id=x.id;d=x.d;$('mine').value=id||'';draw();mark();say('Đã khôi phục bản chưa lưu.')}}catch(e){}
 });
 addEventListener('pagehide',()=>{if(dirty)keep()});
