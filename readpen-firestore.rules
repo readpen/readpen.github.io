@@ -634,6 +634,18 @@ service cloud.firestore {
     }
 
     // ================= BÌA / AVATAR CŨ CẦN DỌN (người dùng ghi link của mình, chủ web quản lý) =================
+    // Kho bộ ảnh nhân vật dùng chung: ai cũng xem, chỉ chủ web/admin sửa
+    match /bonhanvat/{id} {
+      allow read: if true;
+      allow delete: if isStaff();
+      allow create, update: if isStaff()
+        && request.resource.data.ten is string
+        && request.resource.data.ten.size() > 0 && request.resource.data.ten.size() <= 60
+        && request.resource.data.anh is map
+        && request.resource.data.anh.keys().hasOnly(['thuong','vui','buon','gian','ngac'])
+        && request.resource.data.anh.keys().hasAll(['thuong','vui','buon','gian','ngac']);
+    }
+
     match /bialoai/{id} {
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['url', 'truyenId', 'uid', 'lyDo', 'taoAt'])

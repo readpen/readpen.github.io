@@ -27,7 +27,7 @@ async function load(){
     const T=t.data()||{},D=d.data()||{},C=c.data()||{};
     box.className='';
     box.innerHTML=`<div class="bal">${(T.kiemDuoc||0)-(T.daDot||0)}</div><div class="note">Pen hiện có. Pen mới được cộng sau khoảng 30 phút.</div>
-<h2>Hôm nay</h2>${row('Pen từ đọc chương',(D.doc||0)+'/'+(C.penDocToiDaNgay??25))}${row('Chương đăng được tính',(D.dang||0)+'/'+(C.penDangToiDaChuongNgay??3))}
+<h2>Hôm nay</h2>${row('Pen từ đọc chương',(D.doc||0)+'/'+(C.penDocToiDaNgay??C.penToiDaNgay??25))}${row('Chương đăng được tính',(D.dang||0)+'/'+(C.penDangToiDaChuongNgay??3))}
 <h2>Cách nhận Pen</h2>${row('Đọc 1 chương của người khác','+'+(C.penDocMoiChuong??1))}${row('Đăng 1 chương','+'+(C.penDangChuong??10))}
 <h2>Đã vinh danh</h2><div id="hist" class="note">Đang tải...</div>
 <div id="dc"></div><p class="note">Pen không phải tiền, không mua bán và không quy đổi.</p>`;

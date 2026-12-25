@@ -98,7 +98,7 @@ function draw(){
  $('del').hidden=!id;if($('goc').value&&$('goc').value!==d.truyenId){$('goc').value='';chs=[];$('chs').innerHTML=''}
  $('pub').innerHTML=d.congkhai?'<span class="l">Gỡ xuống</span><span class="s"><i>⬇</i>Gỡ</span>':'<span class="l">Đăng truyện</span><span class="s"><i>⬆</i>Đăng</span>';
  if(d.biatruyen)$('bia').src=d.biatruyen;else $('bia').removeAttribute('src');$('ten').value=d.ten;$('bc').value=d.boiCanh;$('tg').checked=!!d.choTuGo;
- $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}</div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
+ $('nvs').innerHTML=d.nv.map((n,i)=>`<div class="row">${face(n.ten,'thuong')}<input data-k="nvten" data-i="${i}" value="${h(n.ten)}" aria-label="Tên nhân vật"><button class="b" data-a="delnv" data-i="${i}" aria-label="Xóa nhân vật">✕</button></div><div class="row"><select data-k="nvbo" data-i="${i}" aria-label="Bộ ảnh">${opts(Object.entries(BO).map(([k,v])=>[k,v[0]]),n.bo)}</select>${n.bo==='rieng'?'':`<button class="b" style="white-space:nowrap" data-a="own" data-i="${i}">Tải ảnh riêng</button>`}<button class="b" style="white-space:nowrap" data-a="kho" data-i="${i}">Chọn từ kho</button></div>${n.bo==='rieng'?`<div class="row">${Object.entries(ST).map(([k,v])=>`<label class="slot">${n.anh?.[k]?`<img class="av" src="${h(n.anh[k])}" alt="">`:`<span class="av" style="background:#8883">+</span>`}${v[0]}<input type="file" accept="image/jpeg,image/png,image/webp" data-k="file" data-i="${i}" data-s="${k}" hidden></label>`).join('')}</div>`:''}`).join('');
  $('stats').innerHTML=(d.chiSo||[]).map((x,i)=>`<div class="statrow"><input data-k="statten" data-i="${i}" value="${h(x.ten)}" placeholder="Tên chỉ số" aria-label="Tên chỉ số"><input data-k="statma" data-i="${i}" value="${h(x.ma)}" placeholder="maChiSo" aria-label="Mã chỉ số"><input type="number" data-k="statmacdinh" data-i="${i}" value="${h(x.macDinh??0)}" title="Giá trị ban đầu" placeholder="Đầu"><input type="number" data-k="statmin" data-i="${i}" value="${h(x.min??0)}" title="Giá trị tối thiểu" placeholder="Min"><input type="number" data-k="statmax" data-i="${i}" value="${h(x.max??100)}" title="Giá trị tối đa" placeholder="Max"><label class="stat-hidden"><input type="checkbox" data-k="statan" data-i="${i}" ${x.an?'checked':''} style="width:auto">Ẩn</label><button class="b" data-a="delstat" data-i="${i}" aria-label="Xóa chỉ số">×</button></div>${x.vaLyDo?`<small style="display:block;margin:3px 0 0;color:var(--mute)">${h(x.vaLyDo)}</small>`:''}`).join('')||'<small>Chưa có chỉ số. AI có thể đề xuất khi tạo kịch bản.</small>';
  const who=['Lời kể','Bạn',...d.nv.map(n=>n.ten)].map(x=>[x,x]),sts=Object.entries(ST).map(([k,v])=>[k,v[0]]),ids=[['','Chọn cảnh đến'],...d.canh.map(c=>[c.id,c.id])];
  $('canh').innerHTML=d.canh.map((c,i)=>`<section class="box"><div class="row"><b style="flex:1">Cảnh ${h(c.id)}</b>${d.canh.length>1?`<button class="b" data-a="delc" data-i="${i}">Xóa cảnh</button>`:''}</div>
@@ -114,6 +114,18 @@ async function pick(x){
  try{const im=await createImageBitmap(f),m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=384;
   c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,384,384);
   (d.nv[i].anh??={})[k]=c.toDataURL('image/webp',.85);mark();draw()}catch(e){say('Không đọc được ảnh này.')}
+}
+// Chọn bộ ảnh trong kho chung: chép đường dẫn vào nhân vật nên trang chơi không cần sửa
+async function chonKho(n){
+ let ds;
+ try{ds=(await db.collection('bonhanvat').orderBy('taoAt','desc').limit(200).get()).docs.map(x=>x.data()).filter(b=>!b.an)}catch(e){console.warn(e);return say('Chưa tải được kho ảnh. Thử lại nhé.')}
+ if(!ds.length)return say('Kho chưa có bộ ảnh nào.');
+ const o=document.createElement('dialog');o.style.cssText='width:min(92vw,520px);max-height:80vh;border:0;border-radius:14px;padding:14px;background:Canvas;color:CanvasText';
+ o.innerHTML='<div style="display:flex;gap:8px"><input type="search" placeholder="Tìm theo tên hoặc nhãn" aria-label="Tìm bộ ảnh" style="flex:1;min-width:0"><button class="b" data-x>Đóng</button></div><div data-l></div>';
+ const l=o.querySelector('[data-l]'),ve=q=>l.innerHTML=ds.map((b,k)=>[b,k]).filter(([b])=>(b.ten+' '+(b.nhan||[]).join(' ')).toLowerCase().includes(q)).map(([b,k])=>`<button class="b" data-k="${k}" style="display:block;width:100%;margin-top:8px;text-align:left"><b>${h(b.ten)}</b> <small>${h((b.nhan||[]).join(', '))}</small><span style="display:flex;gap:4px;margin-top:4px">${Object.keys(ST).map(s=>`<img class="av" src="${h(b.anh?.[s]||'')}" alt="${h(ST[s][0])}">`).join('')}</span></button>`).join('')||'<p>Không tìm thấy bộ nào.</p>';
+ o.querySelector('input').oninput=e=>ve(e.target.value.trim().toLowerCase());
+ o.onclick=e=>{if(e.target.closest('[data-x]'))return o.close();const x=e.target.closest('[data-k]');if(!x)return;n.bo='rieng';n.anh={...ds[x.dataset.k].anh};o.close();mark();draw()};
+ o.onclose=()=>o.remove();document.body.appendChild(o);ve('');o.showModal();
 }
 async function cover(x){
  const f=x.files[0];if(!f)return;if(f.size>5e6)return say('Ảnh tối đa 5 MB.');
@@ -400,6 +412,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b
  if(a==='delrule'){const type=b.dataset.type,r=Number(b.dataset.r),arr=type==='end'?d.canh[i].dkKetThuc:(type==='dk'?d.canh[i].chon[j].dk:d.canh[i].chon[j].hieuUng);arr.splice(r,1)}
  if(a==='addnv'){let n=d.nv.length+1;while(d.nv.some(x=>x.ten==='Nhân vật '+n))n++;d.nv.push({ten:'Nhân vật '+n,bo:Object.keys(BO)[d.nv.length%6]})}
  if(a==='own')d.nv[i].bo='rieng';
+ if(a==='kho')return chonKho(d.nv[i]);
  if(a==='delnv'){const n=d.nv[i];if(!confirm('Xóa nhân vật '+n.ten+'? Lời của nhân vật này sẽ chuyển thành Lời kể.'))return;d.canh.forEach(c=>c.tin.forEach(t=>{if(t.ai===n.ten){t.ai='Lời kể';t.st='thuong'}}));d.nv.splice(i,1)}
  if(a==='copy'){const t=`Viết truyện tương tác tiếng Việt. Tên: ${d.ten}. Bối cảnh: ${d.boiCanh}. Nhân vật: ${d.nv.map(n=>n.ten).join(', ')}.\n${FMT}`;return navigator.clipboard.writeText(t).then(()=>say('Đã chép prompt.'),()=>say('Trình duyệt không cho chép.'))}
  if(a==='tao')return fromStory();

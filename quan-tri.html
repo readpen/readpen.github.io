@@ -31,7 +31,7 @@ details{border-top:1px solid var(--line2);padding:2px 0}details:first-of-type{bo
 mountLayout();
 const g=id=>document.getElementById(id),body=g('body');let CW=false,R=[],started=false,tab='bc';
 const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)};
-const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1],['ink','Cài đặt Ink',1],['tt','Truyện tương tác']];
+const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1],['ink','Cài đặt Ink',1],['tt','Truyện tương tác'],['kho','Kho ảnh nhân vật']];
 const ms=t=>t&&t.toMillis?t.toMillis():0,when=t=>t&&t.toDate?t.toDate().toLocaleString('vi-VN'):'';
 const me=()=>(PROFILE&&PROFILE.butdanh)||ME.displayName||'Admin';
 document.addEventListener('rp-auth',async()=>{
@@ -161,9 +161,9 @@ V.ad=async()=>{
 const timNguoi=async v=>{const u=v.trim().replace(/^@/,'');if(!u)return null;const q=await db.collection('tacgia').where('username','==',u).limit(1).get();return q.empty?null:{u,uid:q.docs[0].id,ten:q.docs[0].data().butdanh||u}};
 V.pen=async()=>{
   const ref=db.collection('caidat').doc('pen'),d=await ref.get(),c=d.exists?d.data():{};
-  const F=[['penDocMoiChuong','Pen thưởng đọc mỗi chương hợp lệ',1],['penDangChuong','Pen thưởng mỗi chương được đăng (giai đoạn đầu 10, về sau có thể giảm)',10],['penToiDaNgay','Tổng Pen tối đa nhận mỗi ngày (đọc và đăng chương cộng lại)',25],['vinhDanhToiThieu','Mỗi lần vinh danh: tối thiểu (Pen)',1],['vinhDanhToiDa','Mỗi lần vinh danh: tối đa (Pen)',25]];
+  const F=[['penDocMoiChuong','Pen thưởng đọc mỗi chương hợp lệ',1],['penDangChuong','Pen thưởng mỗi chương được đăng (giai đoạn đầu 10, về sau có thể giảm)',10],['penDocToiDaNgay','Pen đọc tối đa mỗi ngày',c.penToiDaNgay??25],['penDangToiDaChuongNgay','Số chương đăng được tính Pen tối đa mỗi ngày',3],['vinhDanhToiThieu','Mỗi lần vinh danh: tối thiểu (Pen)',1],['vinhDanhToiDa','Mỗi lần vinh danh: tối đa (Pen)',25]];
   body.innerHTML='<div class="r fm">'+F.map(f=>`<label>${f[1]}</label><input type="number" min="0" id="p_${f[0]}" value="${c[f[0]]!==undefined?c[f[0]]:f[2]}">`).join('')+`<label>Mức vinh danh nhanh (cách nhau bằng dấu phẩy)</label><input id="p_muc" value="${(c.vinhDanhMuc||[5,10,25]).join(',')}"><br><button class="btn" id="sv">Lưu</button></div>`;
-  g('sv').onclick=async()=>{const o={};F.forEach(f=>o[f[0]]=+g('p_'+f[0]).value||0);o.vinhDanhMuc=g('p_muc').value.split(',').map(x=>+x.trim()).filter(x=>x>0);try{await ref.set(o);toast('Đã lưu.')}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}};
+  g('sv').onclick=async()=>{const o={};F.forEach(f=>o[f[0]]=+g('p_'+f[0]).value||0);o.vinhDanhMuc=g('p_muc').value.split(',').map(x=>+x.trim()).filter(x=>x>0);try{await ref.set(o,{merge:true});toast('Đã lưu.')}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}};
   body.insertAdjacentHTML('beforeend','<div class="r fm"><label>Cộng trừ Pen cho @username (số âm để trừ)</label><input id="pa_u" placeholder="@username"><input type="number" step="1" id="pa_n" placeholder="Số Pen"><input id="pa_l" maxlength="200" placeholder="Lý do (người dùng đọc được, ít nhất 5 ký tự)"><button class="btn" id="pa_ok">Ghi Pen</button></div>');
   let ma=db.collection('nhatky').doc().id;
   g('pa_ok').onclick=async()=>{const n=Number(g('pa_n').value),ly=g('pa_l').value.trim(),btn=g('pa_ok');
@@ -187,6 +187,36 @@ V.tt=async()=>{
   const ref=db.collection('caidat').doc('tuongtac'),c=(await ref.get()).data()||{};
   body.innerHTML=`<div class="r fm"><label>Số phiên được lưu cho mỗi chương</label><input type="number" min="1" id="t_p" value="${Number(c.soPhien??10)}"><label>Số truyện khung mỗi tài khoản đăng mỗi ngày</label><input type="number" min="0" id="t_k" value="${Number(c.soKhungNgay??5)}"><button class="btn" id="tsv">Lưu</button></div>`;
   g('tsv').onclick=async()=>{try{await ref.set({soPhien:Math.max(1,Math.round(+g('t_p').value||1)),soKhungNgay:Math.max(0,Math.round(+g('t_k').value||0))});alert('Đã lưu.')}catch(e){alert('Chưa lưu được: '+e.message)}};
+};
+const SAC=[['thuong','Bình thường'],['vui','Vui'],['buon','Buồn'],['gian','Giận'],['ngac','Ngạc nhiên']];
+async function cropAnh(f){
+  if(f.size>5e6)throw new Error('Mỗi ảnh tối đa 5 MB.');
+  const im=await createImageBitmap(f),m=Math.min(im.width,im.height),c=document.createElement('canvas');c.width=c.height=384;
+  c.getContext('2d').drawImage(im,(im.width-m)/2,(im.height-m)/2,m,m,0,0,384,384);return c.toDataURL('image/webp',.85);
+}
+async function guiAnh(data){
+  const f=new FormData();f.append('file',data);f.append('upload_preset','nhandu_nhanvat');
+  const r=await fetch('https://api.cloudinary.com/v1_1/lbcmqtf4/image/upload',{method:'POST',body:f});
+  if(!r.ok)throw new Error('Không tải được ảnh lên.');
+  return(await r.json()).secure_url.replace('/upload/','/upload/f_auto,q_auto/');
+}
+V.kho=async()=>{
+  const col=db.collection('bonhanvat'),s=await col.orderBy('taoAt','desc').limit(200).get();R=s.docs.map(d=>({id:d.id,...d.data()}));
+  body.innerHTML='<div class="r fm"><label>Tên bộ ảnh</label><input id="kb_ten" maxlength="60" placeholder="Ví dụ: Thư sinh áo xanh"><label>Nhãn (cách nhau bằng dấu phẩy)</label><input id="kb_nhan" maxlength="100" placeholder="nam, cổ trang">'
+    +SAC.map(x=>`<label>${x[1]}</label><input type="file" accept="image/jpeg,image/png,image/webp" id="kb_${x[0]}">`).join('')
+    +'<small>Ảnh được cắt vuông ở giữa. Chỉ đăng ảnh bạn tự tạo hoặc có quyền sử dụng.</small><button class="btn" id="kb_ok">Thêm vào kho</button></div>'
+    +(R.map((b,i)=>`<div class="r"><b>${esc(b.ten)}</b> ${esc((b.nhan||[]).join(', '))}${b.an?' (đang ẩn)':''}<div>${SAC.map(x=>`<img src="${esc(b.anh?.[x[0]]||'')}" alt="${x[1]}" title="${x[1]}" width="52" height="52" style="border-radius:50%;object-fit:cover;margin:4px 4px 0 0">`).join('')}</div><div class="bs"><button class="k" data-a="kban" data-i="${i}">${b.an?'Hiện':'Ẩn'}</button><button class="k red" data-a="kbxoa" data-i="${i}">Xóa</button></div></div>`).join('')||'<div class="msg">Kho chưa có bộ ảnh nào.</div>');
+  const loi=e=>toast('Chưa thực hiện được: '+(e.code||e.message));
+  A.kban=async b=>{try{await col.doc(b.id).update({an:!b.an});go('kho')}catch(e){loi(e)}};
+  A.kbxoa=async b=>{if(!confirm('Xóa bộ "'+b.ten+'" khỏi kho? Truyện đã dùng bộ này vẫn giữ ảnh.'))return;try{await col.doc(b.id).delete();go('kho')}catch(e){loi(e)}};
+  g('kb_ok').onclick=async()=>{const btn=g('kb_ok'),ten=g('kb_ten').value.trim(),fs=SAC.map(x=>g('kb_'+x[0]).files[0]);
+    if(!ten||fs.some(f=>!f))return alert('Cần tên bộ ảnh và đủ 5 ảnh.');
+    btn.disabled=true;btn.textContent='Đang tải ảnh...';
+    try{const data=await Promise.all(fs.map(cropAnh)),anh={};
+      for(let i=0;i<SAC.length;i++)anh[SAC[i][0]]=await guiAnh(data[i]);
+      await col.add({ten,nhan:g('kb_nhan').value.split(',').map(x=>x.trim()).filter(Boolean),anh,an:false,taoBoi:ME.uid,taoAt:SV.serverTimestamp()});
+      toast('Đã thêm vào kho.');go('kho');
+    }catch(e){alert('Chưa thêm được: '+(e.message||e.code));btn.disabled=false;btn.textContent='Thêm vào kho'}};
 };
 V.ink=async()=>{
   const ref=db.collection('caidat').doc('ink'),c=(await ref.get()).data()||{};
