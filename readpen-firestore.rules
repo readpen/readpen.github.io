@@ -500,7 +500,7 @@ service cloud.firestore {
     // caidat/pen    = quy định Pen (chủ web sửa, admin không được).
     match /caidat/{id} {
       allow read: if true;
-      allow write: if isChuWeb();
+      allow write: if isChuWeb() || (id == 'tuongtac' && isStaff());
     }
 
     // ================= NHẬT KÝ LÀM VIỆC CỦA ADMIN =================
@@ -651,7 +651,38 @@ service cloud.firestore {
     }
 
     // ================= TRUYỆN TƯƠNG TÁC =================
+    function ttCfg(k, macDinh) {
+      let p = /databases/$(database)/documents/caidat/tuongtac;
+      return exists(p) ? get(p).data.get(k, macDinh) : macDinh;
+    }
+    function ymd(t) {
+      let v = t + duration.value(7, 'h');
+      return string(v.year() * 10000 + v.month() * 100 + v.day());
+    }
+
     match /tuongtac/{id} {
+      function moi() { return request.resource.data; }
+      function khung() { return moi().get('truyenId', '') == ''; }
+      // phiên gắn chương: id = <truyen>_<chuong>_<số phiên>
+      function slotOk() {
+        return khung() || (moi().get('chuongId', '') != ''
+          && moi().phien is int && moi().phien >= 1 && moi().phien <= ttCfg('soPhien', 10)
+          && id == moi().truyenId + '_' + moi().chuongId + '_' + string(moi().phien));
+      }
+      // truyện khung: đã ghi tên vào sổ đăng của ngày đó
+      function coSuat(ngay) {
+        return moi().ngayDang == ngay
+          && getAfter(/databases/$(database)/documents/tt_ngay/$(request.auth.uid + '_' + ngay)).data.ids.hasAny([id]);
+      }
+      // gắn chương: sổ "phiên đang đăng" của chương phải trỏ vào phiên này
+      function dangChuong() {
+        return getAfter(/databases/$(database)/documents/tt_dang/$(moi().truyenId + '_' + moi().chuongId)).data.id == id;
+      }
+      function henOk(daDang, lichCu) {
+        return !khung() || daDang || moi().get('lichAt', null) == null || moi().get('lichAt', null) == lichCu
+          || coSuat(ymd(moi().lichAt));
+      }
+
 
       // Truyện tương tác có thể độc lập (truyenId rỗng), hoặc gắn với
       // truyện chữ thuộc chính tác giả đang tạo/sửa.
@@ -665,7 +696,7 @@ service cloud.firestore {
 
       function ttModerationKeysOnly() {
         return request.resource.data.diff(resource.data)
-          .affectedKeys().hasOnly(['congkhai', 'anBoi']);
+          .affectedKeys().hasOnly(['congkhai', 'anBoi', 'anBoiUid', 'anBoiTen', 'anBoiLyDo', 'anBoiAt', 'anLogId']);
       }
 
       // Công khai cho mọi người; bản riêng/đã ẩn chỉ chủ truyện,
@@ -684,7 +715,11 @@ service cloud.firestore {
         && myProfile().vaitro != 'admin'
         && request.resource.data.tacgia_id == request.auth.uid
         && request.resource.data.get('anBoi', false) == false
-        && ttLinkOk(request.resource.data);
+        && ttLinkOk(request.resource.data)
+        && slotOk()
+        && moi().get('daDang', false) == (moi().congkhai == true)
+        && (moi().congkhai == false || (khung() ? coSuat(ymd(request.time)) : dangChuong()))
+        && henOk(false, null);
 
       // Tác giả được sửa nội dung và tự gỡ công khai tác phẩm của mình.
       // Không được đổi chủ sở hữu, tự đổi cờ kiểm duyệt, hoặc tự khôi phục
@@ -704,6 +739,12 @@ service cloud.firestore {
               == resource.data.get('truyenId', '')
             || ttLinkOk(request.resource.data)
           )
+          && moi().get('truyenId', '') == resource.data.get('truyenId', '')
+          && (resource.data.get('chuongId', '') == '' || moi().get('chuongId', '') == resource.data.chuongId)
+          && (moi().get('daDang', false) == resource.data.get('daDang', false) || moi().congkhai == true)
+          && (moi().congkhai == false || resource.data.congkhai == true
+              || (khung() ? (resource.data.get('daDang', false) || coSuat(ymd(request.time))) : dangChuong()))
+          && henOk(resource.data.get('daDang', false), resource.data.get('lichAt', null))
         )
 
         // Admin chỉ được ẩn/gỡ công khai; không khôi phục, sửa nội dung
@@ -738,6 +779,27 @@ service cloud.firestore {
           resource.data.tacgia_id == request.auth.uid
           || isChuWeb()
         );
+    }
+
+    // Sổ đăng truyện khung theo ngày: chỉ thêm, không quá giới hạn
+    match /tt_ngay/{k} {
+      allow read: if signedIn() && k.split('_')[0] == request.auth.uid;
+      allow create, update: if signedIn() && k.split('_')[0] == request.auth.uid
+        && request.resource.data.keys().hasOnly(['ids'])
+        && request.resource.data.ids.size() <= ttCfg('soKhungNgay', 5)
+        && (resource == null || request.resource.data.ids.hasAll(resource.data.ids));
+    }
+
+    // Phiên đang đăng của mỗi chương: đổi sang phiên khác thì phiên cũ phải gỡ cùng lô
+    match /tt_dang/{k} {
+      allow read: if signedIn();
+      allow create, update: if signedIn()
+        && k == request.resource.data.truyenId + '_' + request.resource.data.chuongId
+        && storyData(request.resource.data.truyenId).tacgia_id == request.auth.uid
+        && exists(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId)/chuong/$(request.resource.data.chuongId))
+        && (resource == null || resource.data.id == request.resource.data.id
+          || !existsAfter(/databases/$(database)/documents/tuongtac/$(resource.data.id))
+          || getAfter(/databases/$(database)/documents/tuongtac/$(resource.data.id)).data.congkhai == false);
     }
 
     // ================= HÀNH TRÌNH ĐỘC GIẢ ĐÃ XUẤT BẢN =================

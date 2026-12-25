@@ -71,7 +71,7 @@ function resumeInfo(){
 }
 function render(){
   const r=resumeInfo(),first=CH[0],link=c=>`doc.html?id=${encodeURIComponent(ID)}&c=${encodeURIComponent(c.id)}`;
-  const play=TT?`<a class="btn alt ttb" href="choi-tuong-tac.html?id=${encodeURIComponent(TT.id)}">Bước vào câu chuyện</a>`:'';
+  const play=TT?`<a class="btn alt ttb" href="choi-tuong-tac.html?${TT.truyenId?'truyen='+encodeURIComponent(TT.truyenId):'id='+encodeURIComponent(TT.id)}">Bước vào câu chuyện</a>`:'';
   app.innerHTML=`<div class="top"><div class="cv">${coverHtml(S.tentruyen,S.biatruyen)}<div class="act">${IS_FRAME?play:`${first?`<a class="btn" href="${link(first)}&s=0">${r&&r.done?'Đọc lại từ đầu':'Đọc từ đầu'}</a>`:''}${r&&!r.done?`<a class="btn alt" href="${link(r.c)}">Đọc tiếp · Chương ${r.n} · ${r.pct}%</a>`:''}${play}`}</div></div>
 <div class="inf"><h1>${esc(S.tentruyen)}</h1>${S.tacgia_id&&authorName?`<a class="au" href="ho-so.html?u=${encodeURIComponent(S.tacgia_id)}">${esc(authorName)}</a>`:'<span class="au dim">Không xác định</span>'}
 <p>Thể loại: ${esc(S.theloai||'Truyện tương tác')} - Trạng thái: ${esc(S.trangthai||'')} ${IS_FRAME?'':'- Số chương: '+CH.length+' chương'}</p>${IS_FRAME?'':`<p>Lượt đọc: <b id="ld">${fmtNum(S.luotDoc||0)}</b> - Yêu thích: <b id="lt">${fmtNum(S.luotThich||0)}</b></p>`}
