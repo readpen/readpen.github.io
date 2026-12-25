@@ -7,11 +7,18 @@ service cloud.firestore {
     function profileOf(uid) { return get(/databases/$(database)/documents/tacgia/$(uid)).data; }
     function myProfile() { return profileOf(request.auth.uid); }
 
-    // CHỦ WEB: xác định bằng tài liệu caidat/chuweb (chỉ tạo/sửa được trong Firebase Console).
+    // CHỦ WEB: caidat/chuweb = { uid: "<chủ web gốc>", uids: [<đồng chủ web>] }
+    // uid tạo tay trong Console. Chỉ chủ web gốc thêm/bớt được uids.
+    function cwData() { return get(/databases/$(database)/documents/caidat/chuweb).data; }
+    function isChuGoc() { return signedIn() && cwData().uid == request.auth.uid; }
     function isChuWeb() {
       return signedIn()
-        && get(/databases/$(database)/documents/caidat/chuweb).data.uid == request.auth.uid;
+        && (cwData().uid == request.auth.uid || request.auth.uid in cwData().get('uids', []));
     }
+    function laChuGoc(u) { return cwData().uid == u; }
+    function laChuWeb(u) { return laChuGoc(u) || u in cwData().get('uids', []); }
+    // Quyền chủ web lên đồ của người u: đồng chủ web không đụng được đồ của chủ web gốc
+    function chuWebVoi(u) { return isChuGoc() || (isChuWeb() && !laChuGoc(u)); }
     function isAdminRole() { return signedIn() && myProfile().vaitro == 'admin'; }
     function isStaff() { return isChuWeb() || isAdminRole(); }
 
@@ -24,7 +31,8 @@ service cloud.firestore {
 
     function storyData(sid) { return get(/databases/$(database)/documents/khotruyen/$(sid)).data; }
     function isStoryOwner(sid) { return signedIn() && storyData(sid).tacgia_id == request.auth.uid; }
-    function ownerOrChuWeb(sid) { return isStoryOwner(sid) || isChuWeb(); }
+    function chuWebTruyen(sid) { return isChuGoc() || (isChuWeb() && !laChuGoc(storyData(sid).tacgia_id)); }
+    function ownerOrChuWeb(sid) { return isStoryOwner(sid) || chuWebTruyen(sid); }
     // Admin KHÔNG sửa nội dung và KHÔNG xem bản nháp/thống kê riêng của tác giả.
     function canManageStory(sid) { return notBlocked() && ownerOrChuWeb(sid); }
     function canSeePrivate(sid) { return ownerOrChuWeb(sid); }
@@ -83,6 +91,7 @@ service cloud.firestore {
       function adminHide() {
         let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('anLogId', '-'));
         return isAdminRole()
+          && !laChuGoc(resource.data.tacgia_id)
           && changedKeys().hasOnly(['congkhai', 'anBoi', 'anBoiUid', 'anBoiTen', 'anBoiLyDo', 'anBoiAt', 'anLogId'])
           && request.resource.data.congkhai == false
           && request.resource.data.anBoi == true
@@ -109,7 +118,7 @@ service cloud.firestore {
 
       allow update: if
         // chủ web: làm tất cả (kể cả khôi phục truyện bị ẩn)
-        isChuWeb()
+        chuWebVoi(resource.data.tacgia_id)
         // chủ truyện: sửa nội dung; không đụng bộ đếm, không tự gỡ lệnh ẩn, không đổi chủ
         || (notBlocked()
             && resource.data.tacgia_id == request.auth.uid
@@ -139,6 +148,7 @@ service cloud.firestore {
           let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('anLogId', '-'));
           let arch = /databases/$(database)/documents/khotruyen/$(storyId)/luutru/$(chapterId);
           return isAdminRole()
+            && !laChuGoc(storyData(storyId).tacgia_id)
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['anBoi', 'noidung', 'anLogId', 'anBoiLyDo'])
             && request.resource.data.anBoi == true
             && request.resource.data.noidung == ''
@@ -153,7 +163,7 @@ service cloud.firestore {
           && request.resource.data.get('anBoi', false) == false
           && lichOk();
 
-        allow update: if (isChuWeb() && lichOk())
+        allow update: if (chuWebTruyen(storyId) && lichOk())
           || (canManageStory(storyId)
               && resource.data.get('anBoi', false) == false
               && request.resource.data.get('anBoi', false) == false
@@ -179,7 +189,7 @@ service cloud.firestore {
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['toiCuoi'])
             && resource.data.toiCuoi == false
             && request.resource.data.toiCuoi == true;
-          allow delete: if isChuWeb();
+          allow delete: if chuWebTruyen(storyId);
         }
       }
 
@@ -195,7 +205,7 @@ service cloud.firestore {
         allow create: if isStaff()
           && request.resource.data.keys().hasOnly(['tenchuong', 'noidung', 'luuAt', 'anLogId'])
           && existsAfter(/databases/$(database)/documents/nhatky/$(request.resource.data.anLogId));
-        allow update, delete: if isChuWeb();
+        allow update, delete: if chuWebTruyen(storyId);
       }
 
       // ---------- Người yêu thích ----------
@@ -297,6 +307,7 @@ service cloud.firestore {
         function cmtAdminDelete() {
           let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('xoaLogId', '-'));
           return isAdminRole()
+            && !laChuGoc(resource.data.uid)
             && resource.data.trangthai == 'hien'
             && cmtChanged().hasOnly(['noiDung', 'trangthai', 'xoaLyDo', 'xoaLogId'])
             && request.resource.data.trangthai == 'qt_xoa'
@@ -322,8 +333,8 @@ service cloud.firestore {
 
         allow read: if storyIsPublic(storyId) || canSeeStoryDoc(storyId);
         allow create: if cmtCreate();
-        allow update: if isChuWeb() || cmtEdit() || cmtSelfDelete() || cmtAdminDelete() || cmtLike();
-        allow delete: if isChuWeb();
+        allow update: if chuWebVoi(resource.data.uid) || cmtEdit() || cmtSelfDelete() || cmtAdminDelete() || cmtLike();
+        allow delete: if chuWebVoi(resource.data.uid);
       }
 
       // ---------- Thống kê tính sẵn (chạy ngầm ghi): chỉ chủ truyện / chủ web đọc ----------
@@ -353,6 +364,7 @@ service cloud.firestore {
         let log = /databases/$(database)/documents/nhatky/$(request.resource.data.get('hanhDongLogId', '-'));
         return isAdminRole()
           && resource.data.vaitro == 'tac_gia'
+          && !laChuWeb(userId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['trangthai_tacgia', 'khoaDen', 'soCanhBao', 'hanhDongLogId'])
           && request.resource.data.trangthai_tacgia in ['hoat_dong', 'canh_bao', 'bi_chan']
           && existsAfter(log)
@@ -370,7 +382,9 @@ service cloud.firestore {
         && request.resource.data.xacNhan18At == request.time
         && !('email' in request.resource.data);
 
-      allow update: if isChuWeb()
+      // Đồng chủ web không sửa được hồ sơ của bất kỳ chủ web nào khác, không gắn nhãn chu_web cho ai
+      allow update: if isChuGoc()
+        || (isChuWeb() && !laChuWeb(userId) && request.resource.data.vaitro != 'chu_web')
         || adminDiscipline()
         || (selfDoc()
             && request.resource.data.vaitro == resource.data.vaitro
@@ -388,9 +402,12 @@ service cloud.firestore {
                     && request.resource.data.get('daXacNhan18', false) == true
                     && request.resource.data.get('xacNhan18At', null) == request.time)));
 
-      // Tự xóa tài khoản: được (trừ chủ web). Chủ web xóa được tài khoản khác, không ai xóa được chủ web.
+      // Tự xóa tài khoản: được (trừ chủ web). Không ai xóa được chủ web gốc.
+      // Đồng chủ web: chỉ chủ web gốc xóa được, và phải gỡ quyền (khỏi uids) trước hoặc cùng lô ghi.
       allow delete: if (selfDoc() && !isChuWeb())
-        || (isChuWeb() && userId != request.auth.uid);
+        || (isChuGoc() && userId != request.auth.uid
+            && !(userId in getAfter(/databases/$(database)/documents/caidat/chuweb).data.get('uids', [])))
+        || (isChuWeb() && !laChuWeb(userId));
 
       // Vị trí đọc
       match /dangdoc/{storyId} {
@@ -459,7 +476,7 @@ service cloud.firestore {
         function dieuChinhHopLe() {
           let d = request.resource.data;
           let gd = /databases/$(database)/documents/tacgia/$(userId)/pen_dieuchinh/$(d.gdCuoi);
-          return isChuWeb()
+          return chuWebVoi(userId)
             && d.kiemDuoc is int && d.daDot == cuDot() && d.kiemDuoc >= d.daDot
             && !exists(gd) && existsAfter(gd)
             && getAfter(gd).data.n == d.kiemDuoc - cuKiem();
@@ -500,7 +517,15 @@ service cloud.firestore {
     // caidat/pen    = quy định Pen (chủ web sửa, admin không được).
     match /caidat/{id} {
       allow read: if true;
-      allow write: if isChuWeb() || (id == 'tuongtac' && isStaff());
+      // Danh sách chủ web: chỉ chủ web gốc sửa uids, không đổi được uid từ trang web, không xóa
+      allow create, update: if id == 'chuweb'
+        ? (isChuGoc()
+            && request.resource.data.keys().hasOnly(['uid', 'uids'])
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.uids is list
+            && request.resource.data.uids.size() <= 10)
+        : (isChuWeb() || (id == 'tuongtac' && isStaff()));
+      allow delete: if id != 'chuweb' && isChuWeb();
     }
 
     // ================= NHẬT KÝ LÀM VIỆC CỦA ADMIN =================
@@ -763,6 +788,7 @@ service cloud.firestore {
         // hoặc xóa vĩnh viễn.
         || (
           isAdminRole()
+          && !laChuGoc(resource.data.tacgia_id)
           && ttModerationKeysOnly()
           && request.resource.data.congkhai == false
           && request.resource.data.anBoi == true
@@ -770,7 +796,7 @@ service cloud.firestore {
 
         // Chủ web được ẩn hoặc khôi phục bằng hai trường kiểm duyệt.
         || (
-          isChuWeb()
+          chuWebVoi(resource.data.tacgia_id)
           && ttModerationKeysOnly()
           && (
             (
@@ -789,7 +815,7 @@ service cloud.firestore {
       allow delete: if signedIn()
         && (
           resource.data.tacgia_id == request.auth.uid
-          || isChuWeb()
+          || chuWebVoi(resource.data.tacgia_id)
         );
     }
 
@@ -898,7 +924,7 @@ service cloud.firestore {
       function viHopLe() {
         let d = request.resource.data;
         let gd = /databases/$(database)/documents/ink/$(uid)/giaodich/$(d.gdCuoi);
-        return isChuWeb()
+        return chuWebVoi(uid)
           && d.keys().hasOnly(['inkTang', 'inkMua', 'soDu', 'gdCuoi', 'capNhatAt'])
           && d.inkTang is int && d.inkTang >= 0
           && d.inkMua is int && d.inkMua >= 0
@@ -923,7 +949,7 @@ service cloud.firestore {
                 && getAfter(/databases/$(database)/documents/inkthamchieu/$(id.split('nap_')[1])).data.uid == uid);
         }
         allow read: if signedIn() && (request.auth.uid == uid || isChuWeb());
-        allow create: if isChuWeb()
+        allow create: if chuWebVoi(uid)
           && request.resource.data.keys().hasOnly(['loai', 'tang', 'mua', 'sauTang', 'sauMua', 'lyDo', 'taoBoi', 'taoAt'])
           && request.resource.data.tang is int && request.resource.data.mua is int
           && loaiHopLe()
