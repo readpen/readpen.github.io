@@ -1,5 +1,5 @@
 <!doctype html><html lang="vi"><head><script src="js/theme.js?v=1"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duyệt truyện - ReadPen</title><link rel="stylesheet" href="css/style.css?v=8"></head>
-<body><header id="hd"></header><main class="wrap"><h1>Hàng chờ duyệt</h1><div id="ds">Đang tải...</div></main><footer id="footer"></footer>
+<body><header id="hd"></header><main class="wrap"><h1>Hàng chờ duyệt</h1><div id="ds">Đang tải...</div><h2>Đã tự đăng</h2><div id="td"></div></main><footer id="footer"></footer>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
 <script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
@@ -9,6 +9,7 @@ const ds=document.getElementById('ds'),sach=h=>DOMPurify.sanitize(h||'',{ALLOWED
 let L=[],started=false;
 document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){ds.textContent='Đăng nhập để duyệt.';return}started=true;tai()});
 async function tai(){
+  taiTD();
   try{L=(await db.collection('duyet').where('trangThai','==','cho').get()).docs.map(d=>({id:d.id,ref:d.ref,...d.data()}))}catch(e){ds.textContent='Chỉ chủ web và admin được xem trang này.';return}
   L.sort((a,b)=>a.guiAt.toMillis()-b.guiAt.toMillis());
   ds.innerHTML=L.length?L.map((q,i)=>{const d=q.data,bia=String(d.biatruyen||'');return `<details class="c2" style="margin-bottom:10px"><summary><b>${esc(q.ten)}</b> ${nhan(q)} · ${q.truyenId==='tt'?'Truyện tương tác':q.chuongId?esc(d.tenchuong):'Thông tin truyện'}${q.lich?' · hẹn '+q.lich.toDate().toLocaleString('vi-VN'):''}</summary>${q.loc&&q.loc.moc===q.guiAt.toMillis()&&!q.loc.dat?`<p><b>Cần xem:</b> ${esc(q.loc.lyDo.join('; '))}</p>`:''}${q.truyenId==='tt'?xemTT(d):q.chuongId?sach(d.noidung):`<p>${esc(d.tentruyen)} (${esc(d.theloai)})</p><p>${esc(d.gioithieu)}</p>${bia.startsWith('https://')?`<img src="${esc(bia)}" alt="Bìa" style="width:140px">`:''}`}<p><button class="btn gold" data-ok="${i}">Duyệt</button> <button class="btn" data-no="${i}">Từ chối</button></p></details>`}).join(''):'Không có bài chờ duyệt.';
@@ -62,5 +63,36 @@ ds.onclick=async e=>{
     else{const lyDo=(prompt('Lý do từ chối (tác giả sẽ thấy):')||'').trim();if(!lyDo)return;await q.ref.update({trangThai:'tuchoi',lyDo})}
     tai();
   }catch(x){b.disabled=false;alert(x.message)}
+};
+// ---- Bài được đăng tự động: xem lại, gỡ ----
+const td=document.getElementById('td');let T=[];
+async function taiTD(){
+  try{T=(await db.collection('tudang').orderBy('at','desc').limit(50).get()).docs.map(d=>({ref:d.ref,...d.data()}))}catch(e){td.textContent='Chưa tải được danh sách.';return}
+  td.innerHTML=T.length?T.map((x,i)=>`<div class="c2" style="margin-bottom:10px"><b>${esc(x.ten)}</b>${x.tenchuong?': '+esc(x.tenchuong):''}<br><small>${x.loai==='tt'?'Truyện tương tác':x.loai==='truyen'?'Thông tin truyện':'Chương'}, ${x.at.toDate().toLocaleString('vi-VN')}${x.henAt?', hẹn '+x.henAt.toDate().toLocaleString('vi-VN'):''}</small><p><a class="btn" target="_blank" href="${x.loai==='tt'?'choi-tuong-tac.html?id='+encodeURIComponent(x.chuongId):x.loai==='truyen'?'truyen.html?id='+encodeURIComponent(x.truyenId):'doc.html?id='+encodeURIComponent(x.truyenId)+'&c='+encodeURIComponent(x.chuongId)}">Xem</a> <button class="btn gold" data-x="${i}">Đã xem</button> <button class="btn" data-g="${i}">Gỡ</button></p></div>`).join(''):'Chưa có bài nào.';
+}
+async function go(x,lyDo){
+  const FV=firebase.firestore.FieldValue,now=FV.serverTimestamp(),ten=(PROFILE&&PROFILE.butdanh)||'Admin',b=db.batch(),log=db.collection('nhatky').doc();
+  const sr=x.truyenId&&db.collection('khotruyen').doc(x.truyenId),an={congkhai:false,anBoi:true,anBoiUid:ME.uid,anBoiTen:ten,anBoiLyDo:lyDo,anBoiAt:now,anLogId:log.id};
+  const ghiLog=(h,d)=>b.set(log,{adminUid:ME.uid,adminTen:ten,hanhDong:h,doiTuong:d,tenDoiTuong:x.tenchuong||x.ten,lyDo,taoAt:now,daKhoiPhuc:false});
+  if(x.loai==='tt'){b.update(db.collection('tuongtac').doc(x.chuongId),an);ghiLog('an_tuongtac',{loai:'tuongtac',tuongTacId:x.chuongId})}
+  else if(x.loai==='truyen'){b.update(sr,an);ghiLog('an_truyen',{loai:'truyen',truyenId:x.truyenId})}
+  else{
+    const cr=sr.collection('chuong').doc(x.chuongId),c=(await cr.get()).data();
+    if(!c)throw new Error('Chương không còn.');
+    if(c.trangthaichuong==='len_lich'){await db.collection('duyet').doc(x.truyenId+'_'+x.chuongId).update({trangThai:'tuchoi',lyDo});await x.ref.delete();return}
+    b.update(cr,{anBoi:true,noidung:'',anLogId:log.id,anBoiLyDo:lyDo});
+    b.set(sr.collection('luutru').doc(x.chuongId),{tenchuong:c.tenchuong,noidung:c.noidung,luuAt:now,anLogId:log.id});
+    ghiLog('an_chuong',{loai:'chuong',truyenId:x.truyenId,chuongId:x.chuongId});
+  }
+  b.set(db.collection('tacgia').doc(x.uid).collection('thongbao').doc(),{loai:'he_thong',noidung:(x.tenchuong||x.ten)+' đã bị gỡ, lý do: '+lyDo,dich:'dieu-khoan.html#dang-bai',taoAt:now,daDoc:false});
+  b.delete(x.ref);await b.commit();
+}
+td.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const x=T[b.dataset.x??b.dataset.g];
+  try{
+    if(b.dataset.x!==undefined)await x.ref.delete();
+    else{const lyDo=(prompt('Lý do gỡ (ít nhất 5 ký tự, tác giả sẽ thấy):')||'').trim();if(lyDo.length<5)return;b.disabled=true;await go(x,lyDo)}
+    taiTD();
+  }catch(z){b.disabled=false;alert(z.message)}
 };
 </script></body></html>

@@ -1053,6 +1053,11 @@ service cloud.firestore {
       allow read, write: if isChuWeb();
     }
 
+    // Sổ bài được đăng tự động: máy chủ ghi, người duyệt xem và đánh dấu đã xem
+    match /tudang/{id} {
+      allow read, delete: if isStaff();
+    }
+
     // Mọi collection khác (admins, readerSettings, ...) mặc định bị khóa.
   }
 }
