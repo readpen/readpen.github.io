@@ -56,6 +56,20 @@ service cloud.firestore {
     }
 
     // ================= TRUYỆN =================
+    // Hàng chờ duyệt: mã = <truyenId>_<chuongId> (chuongId rỗng = thông tin truyện)
+    match /duyet/{key} {
+      function cuaToi() {
+        let d = request.resource.data;
+        return notBlocked() && d.uid == request.auth.uid && isStoryOwner(d.truyenId)
+          && key == d.truyenId + '_' + d.chuongId
+          && d.khong18 == true && d.trangThai == 'cho' && d.guiAt == request.time;
+      }
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isStaff());
+      allow create: if cuaToi();
+      allow update: if isStaff() || (resource.data.uid == request.auth.uid && cuaToi());
+      allow delete: if signedIn() && (resource == null || resource.data.uid == request.auth.uid || isStaff());
+    }
+
     match /khotruyen/{storyId} {
 
       function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
@@ -113,6 +127,7 @@ service cloud.firestore {
         && request.resource.data.tacgia_id == request.auth.uid
         && request.resource.data.congkhai == false
         && request.resource.data.get('anBoi', false) == false
+        && !('daDuyet' in request.resource.data)
         && request.resource.data.luotDoc == 0
         && request.resource.data.luotThich == 0
         && request.resource.data.soChuong == 0;
@@ -126,7 +141,17 @@ service cloud.firestore {
             && request.resource.data.tacgia_id == resource.data.tacgia_id
             && !changedKeys().hasAny(['luotDoc', 'luotThich', 'luotChuongCuoi',
                                       'anBoi', 'anBoiUid', 'anBoiTen', 'anBoiLyDo', 'anBoiAt', 'anLogId'])
-            && !(resource.data.get('anBoi', false) == true && changedKeys().hasAny(['congkhai'])))
+            && !(resource.data.get('anBoi', false) == true && changedKeys().hasAny(['congkhai']))
+            // duyệt bài: tác giả chỉ được gỡ; mở lại khi đã duyệt; không sửa thẳng phần đã duyệt
+            && !changedKeys().hasAny(['daDuyet'])
+            && (!changedKeys().hasAny(['congkhai']) || request.resource.data.congkhai == false
+                || resource.data.get('daDuyet', false) == true)
+            && (!(resource.data.congkhai == true || resource.data.get('daDuyet', false) == true)
+                || !changedKeys().hasAny(['tentruyen', 'gioithieu', 'biatruyen', 'theloai', 'tukhoa'])))
+        // admin duyệt bài
+        || (isAdminRole() && !laChuGoc(resource.data.tacgia_id) && resource.data.get('anBoi', false) == false
+            && changedKeys().hasOnly(['tentruyen', 'gioithieu', 'biatruyen', 'theloai', 'tukhoa',
+                                      'congkhai', 'daDuyet', 'soChuong', 'chuongMoiNhatAt']))
         // admin: chỉ ẩn, kèm nhật ký
         || adminHide()
         // người đọc / người thích: chỉ tăng bộ đếm kèm tài liệu chứng minh
@@ -160,12 +185,15 @@ service cloud.firestore {
 
         allow read: if storyIsPublic(storyId) || canSeeStoryDoc(storyId);
 
-        allow create: if canManageStory(storyId)
+        // Chỉ người duyệt (chủ web, admin) được đưa nội dung lên
+        function duyetVien() { return isAdminRole() && !laChuGoc(storyData(storyId).tacgia_id); }
+
+        allow create: if (chuWebTruyen(storyId) || duyetVien())
           && request.resource.data.get('anBoi', false) == false
           && lichOk();
 
         allow update: if (chuWebTruyen(storyId) && lichOk())
-          || (canManageStory(storyId)
+          || (duyetVien()
               && resource.data.get('anBoi', false) == false
               && request.resource.data.get('anBoi', false) == false
               && lichOk())
@@ -197,7 +225,8 @@ service cloud.firestore {
       // ---------- Bản nháp: chỉ chủ truyện / chủ web ----------
       match /bannhap/{chapterId} {
         allow read: if canSeePrivate(storyId);
-        allow create, update, delete: if canManageStory(storyId);
+        allow create, update: if canManageStory(storyId);
+        allow delete: if canManageStory(storyId) || isStaff();
       }
 
       // ---------- Lưu trữ nội dung chương bị admin ẩn ----------

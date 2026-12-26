@@ -1,0 +1,41 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duyệt truyện - ReadPen</title><link rel="stylesheet" href="css/style.css"></head>
+<body><header id="hd"></header><main class="wrap"><h1>Hàng chờ duyệt</h1><div id="ds">Đang tải...</div></main><footer id="footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script><script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="js/firebase.js?v=8"></script><script src="js/layout.js?v=9"></script>
+<script>
+mountLayout({lite:true});
+const ds=document.getElementById('ds'),sach=h=>DOMPurify.sanitize(h||'',{ALLOWED_TAGS:['p','br','strong','em'],ALLOWED_ATTR:[]});
+let L=[],started=false;
+document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){ds.textContent='Đăng nhập để duyệt.';return}started=true;tai()});
+async function tai(){
+  try{L=(await db.collection('duyet').where('trangThai','==','cho').get()).docs.map(d=>({id:d.id,ref:d.ref,...d.data()}))}catch(e){ds.textContent='Chỉ chủ web và admin được xem trang này.';return}
+  L.sort((a,b)=>a.guiAt.toMillis()-b.guiAt.toMillis());
+  ds.innerHTML=L.length?L.map((q,i)=>{const d=q.data,bia=String(d.biatruyen||'');return `<details class="c2" style="margin-bottom:10px"><summary><b>${esc(q.ten)}</b> · ${q.chuongId?esc(d.tenchuong):'Thông tin truyện'}${q.lich?' · hẹn '+q.lich.toDate().toLocaleString('vi-VN'):''}</summary>${q.chuongId?sach(d.noidung):`<p>${esc(d.tentruyen)} (${esc(d.theloai)})</p><p>${esc(d.gioithieu)}</p>${bia.startsWith('https://')?`<img src="${esc(bia)}" alt="Bìa" style="width:140px">`:''}`}<p><button class="btn gold" data-ok="${i}">Duyệt</button> <button class="btn" data-no="${i}">Từ chối</button></p></details>`}).join(''):'Không có bài chờ duyệt.';
+}
+async function duyet(q){
+  const sr=db.collection('khotruyen').doc(q.truyenId),d=q.data,s=(await sr.get()).data();
+  if(!s||s.anBoi)throw new Error('Truyện không còn hoặc đang bị ẩn.');
+  const dem=async()=>(await sr.collection('chuong').where('trangthaichuong','==','da_xuat_ban').get()).size;
+  const co=q.chuongId?null:await dem();if(co===0)throw new Error('Hãy duyệt ít nhất 1 chương trước.');
+  const cr=q.chuongId&&sr.collection('chuong').doc(q.chuongId),cu=cr&&await cr.get(),hen=q.lich&&q.lich.toMillis()>Date.now();
+  await db.runTransaction(async t=>{
+    const m=await t.get(q.ref);if(!m.exists||m.data().guiAt.toMillis()!==q.guiAt.toMillis())throw new Error('Tác giả vừa sửa bài, hãy tải lại.');
+    if(!q.chuongId){t.update(sr,{tentruyen:d.tentruyen,theloai:d.theloai,gioithieu:d.gioithieu,biatruyen:d.biatruyen,tukhoa:d.tukhoa,congkhai:true,daDuyet:true});t.delete(q.ref);return}
+    const noidung=sach(d.noidung);
+    if(hen){t.set(cr,{tenchuong:d.tenchuong,thutu:d.thutu,noidung:'',trangthaichuong:'len_lich',lichxuatban:q.lich,duyet:true});t.update(q.ref,{trangThai:'hen','data.noidung':noidung});return}
+    if(cu.exists&&cu.data().trangthaichuong==='da_xuat_ban')t.update(cr,{tenchuong:d.tenchuong,noidung});
+    else{const nay=firebase.firestore.FieldValue.serverTimestamp();t.set(cr,{tenchuong:d.tenchuong,thutu:d.thutu,noidung,trangthaichuong:'da_xuat_ban',ngayxuatban:nay,lichxuatban:nay});t.update(sr,{chuongMoiNhatAt:nay})}
+    t.delete(sr.collection('bannhap').doc(q.chuongId));t.delete(q.ref);
+  });
+  if(q.chuongId&&!hen)await sr.update({soChuong:await dem()});
+}
+ds.onclick=async e=>{
+  const b=e.target.closest('button');if(!b)return;const q=L[b.dataset.ok??b.dataset.no];
+  try{
+    if(b.dataset.ok!==undefined){b.disabled=true;await duyet(q)}
+    else{const lyDo=(prompt('Lý do từ chối (tác giả sẽ thấy):')||'').trim();if(!lyDo)return;await q.ref.update({trangThai:'tuchoi',lyDo})}
+    tai();
+  }catch(x){b.disabled=false;alert(x.message)}
+};
+</script></body></html>
