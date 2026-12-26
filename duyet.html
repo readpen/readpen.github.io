@@ -11,9 +11,32 @@ document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){ds.textConten
 async function tai(){
   try{L=(await db.collection('duyet').where('trangThai','==','cho').get()).docs.map(d=>({id:d.id,ref:d.ref,...d.data()}))}catch(e){ds.textContent='Chỉ chủ web và admin được xem trang này.';return}
   L.sort((a,b)=>a.guiAt.toMillis()-b.guiAt.toMillis());
-  ds.innerHTML=L.length?L.map((q,i)=>{const d=q.data,bia=String(d.biatruyen||'');return `<details class="c2" style="margin-bottom:10px"><summary><b>${esc(q.ten)}</b> · ${q.chuongId?esc(d.tenchuong):'Thông tin truyện'}${q.lich?' · hẹn '+q.lich.toDate().toLocaleString('vi-VN'):''}</summary>${q.chuongId?sach(d.noidung):`<p>${esc(d.tentruyen)} (${esc(d.theloai)})</p><p>${esc(d.gioithieu)}</p>${bia.startsWith('https://')?`<img src="${esc(bia)}" alt="Bìa" style="width:140px">`:''}`}<p><button class="btn gold" data-ok="${i}">Duyệt</button> <button class="btn" data-no="${i}">Từ chối</button></p></details>`}).join(''):'Không có bài chờ duyệt.';
+  ds.innerHTML=L.length?L.map((q,i)=>{const d=q.data,bia=String(d.biatruyen||'');return `<details class="c2" style="margin-bottom:10px"><summary><b>${esc(q.ten)}</b> · ${q.truyenId==='tt'?'Truyện tương tác':q.chuongId?esc(d.tenchuong):'Thông tin truyện'}${q.lich?' · hẹn '+q.lich.toDate().toLocaleString('vi-VN'):''}</summary>${q.truyenId==='tt'?xemTT(d):q.chuongId?sach(d.noidung):`<p>${esc(d.tentruyen)} (${esc(d.theloai)})</p><p>${esc(d.gioithieu)}</p>${bia.startsWith('https://')?`<img src="${esc(bia)}" alt="Bìa" style="width:140px">`:''}`}<p><button class="btn gold" data-ok="${i}">Duyệt</button> <button class="btn" data-no="${i}">Từ chối</button></p></details>`}).join(''):'Không có bài chờ duyệt.';
+}
+// hiện toàn bộ chữ và ảnh của truyện tương tác
+function xemTT(d){
+  const anh=[...new Set(JSON.stringify(d).match(/https:\/\/res\.cloudinary\.com\/[^"\\]+/g)||[])];
+  return `<p>${esc(d.boiCanh)}</p>${anh.map(u=>`<img src="${esc(u)}" alt="" style="width:90px;margin:0 6px 6px 0">`).join('')}<p>Nhân vật: ${(d.nv||[]).map(x=>esc(x.ten)).join(', ')} · Chỉ số: ${(d.chiSo||[]).map(x=>esc(x.ten)).join(', ')||'không'}</p>`+(d.canh||[]).map(c=>`<hr><b>${esc(c.id)}</b>${(c.tin||[]).map(t=>`<div>${esc(t.ai)}: ${esc(t.nd)}</div>`).join('')}${(c.chon||[]).map(o=>`<div>➜ ${esc(o.nd)} (${esc(o.den)})</div>`).join('')}`).join('');
+}
+async function duyetTT(q){
+  const col=db.collection('tuongtac'),ref=col.doc(q.chuongId),x=(await ref.get()).data();
+  if(!x||x.anBoi)throw new Error('Truyện không còn hoặc đang bị ẩn.');
+  const d=q.data,hen=q.lich&&q.lich.toMillis()>Date.now(),FV=firebase.firestore.FieldValue,now=FV.serverTimestamp();
+  const cu=d.truyenId?(await col.where('truyenId','==',d.truyenId).get()).docs.filter(o=>o.id!==ref.id&&o.data().congkhai&&o.data().chuongId===d.chuongId):[];
+  const ngay=x.daDang&&x.ngayDang?x.ngayDang:new Date((hen?q.lich.toMillis():Date.now())+7*3600e3).toISOString().slice(0,10).replace(/-/g,'');
+  await db.runTransaction(async t=>{
+    const m=await t.get(q.ref);if(!m.exists||m.data().guiAt.toMillis()!==q.guiAt.toMillis())throw new Error('Tác giả vừa sửa bài, hãy tải lại.');
+    const up={...d,khong18:true,daDuyet:true,ngayDang:ngay,capNhatAt:now};
+    if(hen)Object.assign(up,{lichAt:q.lich,congkhai:false});
+    else Object.assign(up,{congkhai:true,daDang:true,lichAt:FV.delete()});
+    t.update(ref,up);
+    if(!d.truyenId&&!x.daDang)t.set(db.collection('tt_ngay').doc(q.uid+'_'+ngay),{ids:FV.arrayUnion(ref.id)},{merge:true});
+    if(!hen&&d.truyenId){cu.forEach(o=>t.update(o.ref,{congkhai:false}));t.set(db.collection('tt_dang').doc(d.truyenId+'_'+d.chuongId),{truyenId:d.truyenId,chuongId:d.chuongId,id:ref.id,uid:q.uid})}
+    t.delete(q.ref);
+  });
 }
 async function duyet(q){
+  if(q.truyenId==='tt')return duyetTT(q);
   const sr=db.collection('khotruyen').doc(q.truyenId),d=q.data,s=(await sr.get()).data();
   if(!s||s.anBoi)throw new Error('Truyện không còn hoặc đang bị ẩn.');
   const dem=async()=>(await sr.collection('chuong').where('trangthaichuong','==','da_xuat_ban').get()).size;

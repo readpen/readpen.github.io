@@ -60,7 +60,9 @@ service cloud.firestore {
     match /duyet/{key} {
       function cuaToi() {
         let d = request.resource.data;
-        return notBlocked() && d.uid == request.auth.uid && isStoryOwner(d.truyenId)
+        return notBlocked() && d.uid == request.auth.uid && (d.truyenId == 'tt'
+              ? get(/databases/$(database)/documents/tuongtac/$(d.chuongId)).data.tacgia_id == request.auth.uid
+              : isStoryOwner(d.truyenId))
           && key == d.truyenId + '_' + d.chuongId
           && d.khong18 == true && d.trangThai == 'cho' && d.guiAt == request.time;
       }
@@ -817,7 +819,9 @@ service cloud.firestore {
         && slotOk()
         && moi().get('daDang', false) == (moi().congkhai == true)
         && (moi().congkhai == false || (khung() ? coSuat(ymd(request.time)) : dangChuong()))
-        && henOk(false, null);
+        && henOk(false, null)
+        // tác giả thường chỉ tạo bản nháp
+        && (isChuWeb() || (moi().congkhai == false && !('lichAt' in moi()) && !('daDuyet' in moi())));
 
       // Tác giả được sửa nội dung và tự gỡ công khai tác phẩm của mình.
       // Không được đổi chủ sở hữu, tự đổi cờ kiểm duyệt, hoặc tự khôi phục
@@ -843,7 +847,19 @@ service cloud.firestore {
           && (moi().congkhai == false || resource.data.congkhai == true
               || (khung() ? (resource.data.get('daDang', false) || coSuat(ymd(request.time))) : dangChuong()))
           && henOk(resource.data.get('daDang', false), resource.data.get('lichAt', null))
+          // duyệt bài: chỉ sửa nháp chưa duyệt; bài đã duyệt chỉ được gỡ / bỏ hẹn
+          && (isChuWeb()
+              || (resource.data.congkhai != true && resource.data.get('daDuyet', false) != true
+                  && !('lichAt' in resource.data) && moi().congkhai == false && !('lichAt' in moi())
+                  && !moi().diff(resource.data).affectedKeys().hasAny(['daDuyet']))
+              || (moi().congkhai == false && !('lichAt' in moi())
+                  && moi().diff(resource.data).affectedKeys().hasOnly(['congkhai', 'lichAt', 'capNhatAt'])))
         )
+
+        // người duyệt đưa bản đã duyệt lên
+        || (isStaff() && !laChuGoc(resource.data.tacgia_id)
+          && moi().tacgia_id == resource.data.tacgia_id
+          && resource.data.get('anBoi', false) != true && moi().get('anBoi', false) != true)
 
         // Admin chỉ được ẩn/gỡ công khai; không khôi phục, sửa nội dung
         // hoặc xóa vĩnh viễn.
@@ -883,7 +899,7 @@ service cloud.firestore {
     // Sổ đăng truyện khung theo ngày: chỉ thêm, không quá giới hạn
     match /tt_ngay/{k} {
       allow read: if signedIn() && k.split('_')[0] == request.auth.uid;
-      allow create, update: if signedIn() && k.split('_')[0] == request.auth.uid
+      allow create, update: if signedIn() && (k.split('_')[0] == request.auth.uid || isStaff())
         && request.resource.data.keys().hasOnly(['ids'])
         && request.resource.data.ids.size() <= ttCfg('soKhungNgay', 5)
         && (resource == null || request.resource.data.ids.hasAll(resource.data.ids));
@@ -892,7 +908,7 @@ service cloud.firestore {
     // Phiên đang đăng của mỗi chương: đổi sang phiên khác thì phiên cũ phải gỡ cùng lô
     match /tt_dang/{k} {
       allow read: if signedIn();
-      allow create, update: if signedIn()
+      allow create, update: if isStaff() || signedIn()
         && k == request.resource.data.truyenId + '_' + request.resource.data.chuongId
         && storyData(request.resource.data.truyenId).tacgia_id == request.auth.uid
         && exists(/databases/$(database)/documents/khotruyen/$(request.resource.data.truyenId)/chuong/$(request.resource.data.chuongId))

@@ -44,6 +44,7 @@ body{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 <main id="st">
 <div class="keep" style="grid-column:1/-1"><style>.sttabs{display:flex;justify-content:center;gap:28px;border-bottom:1px solid var(--line,#ddd)}.sttabs a{padding:12px 2px;font:600 15px "Be Vietnam Pro",sans-serif;color:inherit;opacity:.65;text-decoration:none;white-space:nowrap}.sttabs a.on{opacity:1;border-bottom:3px solid #E9B35F}</style><nav class="sttabs"><a href="studio.html">Truyện chữ</a><a href="soan-tuong-tac.html" class="on" aria-current="page">Truyện tương tác</a></nav></div>
 <h1 class="keep">Studio tương tác</h1>
+<div class="keep" style="grid-column:1/-1"><label style="display:flex;gap:8px;align-items:center;font-weight:700"><input type="checkbox" id="k18" style="width:auto;margin:0"> Truyện không có yếu tố 18+ (bắt buộc)</label><div id="qs" role="status"></div></div>
 <div class="keep" id="sub" style="grid-column:1/-1;display:flex;gap:8px"><button class="b g" data-a="view" data-v="st">✏️ Studio</button><button class="b" data-a="view" data-v="ds">📚 Danh sách truyện</button></div>
 <div class="keep" id="ds" style="grid-column:1/-1" hidden></div>
 <details class="box" id="tu"><summary>✨ Tạo từ truyện chữ của bạn (bấm để mở)</summary><p>Chọn truyện → chọn 1–3 chương → chép prompt gửi AI ngoài. AI sẽ tạo kịch bản kèm chỉ số, điều kiện, hiệu ứng và kết thúc ẩn (nếu phù hợp). Dán kết quả JSON vào ô bên dưới để xem trước và duyệt.</p><div class="row"><select id="goc"><option value="">Chọn truyện của bạn</option></select></div><div id="chs" style="max-height:220px;overflow:auto"></div><p><label><input type="checkbox" id="dy" style="width:auto"> Tôi đồng ý gửi nội dung chương đã chọn cho Google Gemini. Ở gói miễn phí, Google có thể dùng và cho người đọc nội dung này để cải thiện sản phẩm.</label></p><div class="row"><button class="b g" id="aitao">Tạo ngay bằng AI</button><button class="b" data-a="tao">Chép prompt kèm chương</button></div></details>
@@ -93,6 +94,7 @@ const statOpts=()=>[['','Chọn chỉ số'],...(d.chiSo||[]).map(x=>[x.ma,x.ten
 const condRows=(arr,ci,oi,type)=>`<div class="rule-title">${type==='dk'?'Điều kiện để chọn':type==='end'?'Điều kiện mở kết thúc ẩn':'Điều chỉnh chỉ số khi chọn'}</div>${(arr||[]).map((r,ri)=>`<div class="rule-row"><select data-k="${type}stat" data-i="${ci}" data-j="${oi}" data-r="${ri}">${opts(statOpts(),r.chiSo)}</select><select data-k="${type}op" data-i="${ci}" data-j="${oi}" data-r="${ri}">${opts((type==='dk'||type==='end'?[['>=','≥'],['>','>'],['<=','≤'],['<','<'],['==','=']]:[['+','+'],['-','−'],['=','=']]),r.phep)}</select><input type="number" data-k="${type}val" data-i="${ci}" data-j="${oi}" data-r="${ri}" value="${h(r.giaTri)}" aria-label="Giá trị"><button class="b" data-a="delrule" data-type="${type}" data-i="${ci}" data-j="${oi}" data-r="${ri}">×</button></div>`).join('')}<div class="row"><button class="b" data-a="addrule" data-type="${type}" data-i="${ci}" data-j="${oi}">+ ${type==='fx'?'Thêm hiệu ứng':'Thêm điều kiện'}</button></div>`;
 const face=(ai,st)=>{const n=d.nv.find(x=>x.ten===ai);const u=n&&n.bo==='rieng'&&n.anh&&(n.anh[st]||n.anh.thuong);if(u)return `<img class="av" src="${h(u)}" alt="${h(ai+' '+ST[st][0])}">`;return `<span class="av" style="background:${n?BO[n.bo][1]:'#8883'}">${n?ST[st][1]:ai==='Bạn'?'🧑':'📖'}</span>`};
 function draw(){
+ setTimeout(veDuyet);
  $('sched').textContent=d.lich?'Bỏ hẹn':'Hẹn lịch';$('gio').hidden=!!d.lich;$('sched').hidden=!!d.congkhai;$('gio').style.display=d.lich||d.congkhai?'none':'';
  $('lich').textContent=d.lich?'Sẽ đăng lúc '+new Date(d.lich).toLocaleString('vi-VN')+' (có thể trễ ít phút).':'';
  $('del').hidden=!id;if($('goc').value&&$('goc').value!==d.truyenId){$('goc').value='';chs=[];$('chs').innerHTML=''}
@@ -155,7 +157,7 @@ async function discard(){
 async function remove(k=id){
  const x=list[k];if(!k||!confirm('Xóa hẳn truyện tương tác “'+(x?.ten||d.ten)+'”? Không khôi phục được.'))return;
  const old=x?.biatruyen;
- try{await db.collection('tuongtac').doc(k).delete();
+ try{await db.collection('tuongtac').doc(k).delete();qdoc(k).delete().catch(()=>{});delete Q[k];
   if(old?.includes('res.cloudinary.com'))db.collection('bialoai').add({url:old,truyenId:k,uid,lyDo:'xoa_truyen',taoAt:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
   delete list[k];$('mine').querySelector('option[value="'+k+'"]')?.remove();if(k===id){drop();id=null;d=blank();dirty=false;$('mine').value='';draw()}tree();say('Đã xóa.')}
  catch(e){alert('Chưa xóa được: '+e.message)}
@@ -360,6 +362,42 @@ function play(cid,k,ps){
  p.onclick=e=>{const b=e.target.closest('button');if(!b)return;const x=b.dataset;if(x.p==='x')p.hidden=true;else if(x.p==='n')play(cid,k+1,ps);else if(x.c!==undefined){const o=choices[Number(x.choice)];if(!o||o.den!==x.c)return;effect(o.hieuUng);play(x.c,1,ps)}};
  p.scrollTop=p.scrollHeight;
 }
+// ---------- Gửi duyệt ----------
+let Q={};
+const cw=()=>PROFILE?.vaitro==='chu_web',daLen=()=>{const x=list[id];return!!(x&&(x.congkhai||x.daDuyet||x.lich))},qdoc=k=>db.collection('duyet').doc('tt_'+k);
+function veDuyet(){
+ $('k18').checked=!!d.khong18;const q=id&&Q[id];
+ $('qs').textContent=!q?'':q.trangThai==='cho'?'⏳ Đã gửi, đang chờ duyệt.':'✖ Bị từ chối: '+q.lyDo;
+ const nhan=(a,t)=>document.querySelectorAll('#acts [data-a="'+a+'"] span').forEach(x=>x.lastChild.textContent=t);
+ nhan('save',!cw()&&daLen()?'Gửi duyệt':'Lưu');
+ if(!cw()&&!d.congkhai)nhan('pub','Gửi duyệt');
+}
+$('k18').addEventListener('change',e=>{d.khong18=e.target.checked;mark()});
+function chan(a){
+ const go=a==='pub'&&d.congkhai,boHen=a==='sched'&&d.lich;
+ if(a!=='save'&&!go&&!boHen&&!d.khong18){alert('Bạn chưa tích ô "Truyện không có yếu tố 18+ (bắt buộc)" ở đầu trang.');$('k18').scrollIntoView({block:'center'});return true}
+ if(cw()||(a==='save'&&!daLen()))return false;
+ if(go||boHen){goXuong();return true}
+ let lich=0;if(a==='sched'){lich=new Date($('gio').value).getTime();if(!(lich>Date.now())){say('Chọn ngày giờ ở tương lai.');return true}}
+ gui(lich);return true;
+}
+async function goXuong(){
+ if(!confirm('Gỡ truyện / bỏ hẹn? Muốn đăng lại phải gửi duyệt.'))return;
+ try{await db.collection('tuongtac').doc(id).update({congkhai:false,lichAt:firebase.firestore.FieldValue.delete(),capNhatAt:firebase.firestore.FieldValue.serverTimestamp()});
+  d.congkhai=list[id].congkhai=false;d.lich=list[id].lich=0;tree();draw();say('Đã gỡ.')}catch(e){say('Chưa gỡ được: '+e.message)}
+}
+async function gui(lich){
+ if(!d.khong18)return alert('Bạn chưa tích ô "Truyện không có yếu tố 18+ (bắt buộc)" ở đầu trang.');
+ if(!d.ten.trim())return say('Nhập tên truyện trước.');
+ if(!ready())return;
+ try{
+  if(!daLen()){await save(false);if(dirty||!id)return}else await upload();
+  const data=copy({ten:d.ten.trim(),boiCanh:d.boiCanh||'',nv:d.nv,canh:d.canh,chiSo:d.chiSo||[],choTuGo:!!d.choTuGo,biatruyen:d.biatruyen||'',truyenId:d.truyenId||'',chuongId:d.chuongId||'',chuongSo:d.chuongSo||0});
+  const q={uid,truyenId:'tt',chuongId:id,ten:data.ten,data,lich:lich?firebase.firestore.Timestamp.fromMillis(lich):null,khong18:true,trangThai:'cho',lyDo:'',guiAt:firebase.firestore.FieldValue.serverTimestamp()};
+  await qdoc(id).set(q);Q[id]=q;dirty=false;drop();draw();say('Đã gửi duyệt.');
+  const m=modal('<h3>Đã gửi, đang chờ duyệt</h3><p>Truyện sẽ hiển thị sau khi được duyệt.</p><button class="btn gold" id="bgOk">Đã hiểu</button>');m.querySelector('#bgOk').onclick=closeModal;
+ }catch(e){say('Chưa gửi được: '+e.message)}
+}
 async function save(pub){
  if(!uid)return needLogin('soan-tuong-tac.html');
  if(!d.ten.trim())return say('Nhập tên truyện trước khi lưu.');
@@ -372,7 +410,7 @@ async function save(pub){
   for(let n=1;n<=MAXP&&!slot;n++){const k=d.truyenId+'_'+d.chuongId+'_'+n;if(!list[k]){slot=k;phien=n}}
   if(!slot||same().length>=MAXP)return say('Chương này đã đủ '+MAXP+' phiên. Hãy xóa bớt một phiên.')}
  const col=db.collection('tuongtac'),ref=id?col.doc(id):slot?col.doc(slot):col.doc(),now=firebase.firestore.FieldValue.serverTimestamp();
- const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,chiSo:d.chiSo||[],choTuGo:!!d.choTuGo,congkhai:pub??!!d.congkhai,capNhatAt:now,chuongId:d.chuongId||'',chuongSo:d.chuongSo||0,ngayDang:d.ngayDang||'',lichAt:d.lich?firebase.firestore.Timestamp.fromMillis(d.lich):firebase.firestore.FieldValue.delete()};
+ const data={tacgia_id:uid,ten:d.ten.trim(),boiCanh:d.boiCanh,nv:d.nv,canh:d.canh,chiSo:d.chiSo||[],choTuGo:!!d.choTuGo,khong18:!!d.khong18,congkhai:pub??!!d.congkhai,capNhatAt:now,chuongId:d.chuongId||'',chuongSo:d.chuongSo||0,ngayDang:d.ngayDang||'',lichAt:d.lich?firebase.firestore.Timestamp.fromMillis(d.lich):firebase.firestore.FieldValue.delete()};
  say('Đang lưu...');
  try{const old=list[id]?.biatruyen,was=!!list[id]?.congkhai;await upload();data.daDang=data.congkhai||!!list[id]?.daDang;if(phien)data.phien=phien;data.nv=d.nv;data.biatruyen=d.biatruyen||'';data.truyenId=d.truyenId||'';const bt=db.batch(),live=data.congkhai&&!was,others=live&&data.truyenId?same().filter(([k,x])=>x.congkhai):[];
   bt.set(ref,id?data:{...data,ngayTao:now},{merge:true});
@@ -394,9 +432,10 @@ function ready(){
 }
 async function open_(v){
  if(dirty&&!confirm('Bỏ thay đổi chưa lưu?')){$('mine').value=id||'';return}
- drop();id=v||null;d=v?copy(list[v]||blank()):blank();$('mine').value=v||'';$('md').value='';$('goc').value='';chs=[];$('chs').innerHTML='';$('tu').open=$('dan').open=false;dirty=false;say('');draw();
+ drop();id=v||null;d=v?copy(list[v]||blank()):blank();if(Q[v])Object.assign(d,copy(Q[v].data));$('mine').value=v||'';$('md').value='';$('goc').value='';chs=[];$('chs').innerHTML='';$('tu').open=$('dan').open=false;dirty=false;say('');draw();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const{a,i,j}=b.dataset;
+ if(uid&&(a==='save'||a==='pub'||a==='sched')&&chan(a))return;
  if(a==='save')return save();
  if(a==='pub'){if(d.congkhai)return save(false);
   if(!ready())return;
@@ -439,6 +478,7 @@ st.addEventListener('focusout',e=>{if(typing(e))$('acts').classList.remove('typi
 firebase.auth().onAuthStateChanged(async u=>{
  uid=u?u.uid:null;$('mine').length=1;$('goc').length=1;dangTai=null;if(!u)return;
  try{const c=(await db.collection('caidat').doc('tuongtac').get()).data()||{};MAXP=c.soPhien??10;MAXK=c.soKhungNgay??5}catch(e){}
+ try{Q={};(await db.collection('duyet').where('uid','==',uid).get()).forEach(s=>{const q=s.data();if(q.truyenId==='tt')Q[q.chuongId]=q})}catch(e){console.warn(e)}
  try{(await db.collection('tuongtac').where('tacgia_id','==',uid).limit(200).get()).forEach(s=>{const x=s.data();list[s.id]={...blank(),...x,lich:x.lichAt?.toMillis()||0};$('mine').add(new Option(x.ten,s.id))});tree();napTruyen().then(tree)}catch(e){console.warn(e)}
  try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&!dirty&&(!x.uid||x.uid===uid)){id=x.id;d=x.d;$('mine').value=id||'';draw();mark();say('Đã khôi phục bản chưa lưu.')}}catch(e){}
 });
