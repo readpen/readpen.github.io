@@ -90,6 +90,7 @@ async function dang(db, FV, ref, moc) {
   });
 }
 
+const PB = 2; // tăng số này khi đổi cách lọc, để bài đang chờ được lọc lại
 async function main() {
   const { db, FV, TS } = require('./lib');
   const cfg = await db.collection('loc').doc('tukhoa').get();
@@ -103,7 +104,7 @@ async function main() {
       const q = d.data(), moc = q.guiAt.toMillis();
       const dangNgay = async () => { const vi = await dang(db, FV, d.ref, moc); console.log(vi ? 'chưa đăng ' + d.id + ': ' + vi : 'đã đăng ' + d.id);
         if (!vi && q.chuongId && q.truyenId !== 'tt') { const sr = db.collection('khotruyen').doc(q.truyenId); await sr.update({ soChuong: (await sr.collection('chuong').where('trangthaichuong', '==', 'da_xuat_ban').count().get()).data().count }); } };
-      if (q.loc && q.loc.moc === moc && q.loc.banTu === banTu) { if (bat && q.loc.dat) await dangNgay(); continue; } // đã lọc đúng bản này
+      if (q.loc && q.loc.moc === moc && q.loc.banTu === banTu && q.loc.pb === PB) { if (bat && q.loc.dat) await dangNgay(); continue; } // đã lọc đúng bản này
       const data = q.data || {}, lyDo = xetChu([q.ten || '', ...gom(data)], tuKhoa);
 
       // Ảnh: máy không xem được nội dung ảnh nên ảnh chưa từng duyệt phải để người xem
@@ -123,11 +124,12 @@ async function main() {
           const s = (await db.collection('khotruyen').doc(q.truyenId).get()).data();
           if (s && s.daDuyet) daDuyet.add(s.biatruyen);
         }
-        if (anh.some(u => !daDuyet.has(u))) lyDo.push('Có ảnh mới cần xem');
+        // Bìa tạm cho qua (sẽ bàn lại); ảnh khác chưa duyệt vẫn giữ lại
+        if (anh.some(u => u !== data.biatruyen && !daDuyet.has(u))) lyDo.push('Có ảnh mới cần xem');
       }
       if (data.biatruyen && !laAnh(data.biatruyen)) lyDo.push('Ảnh bìa từ nguồn lạ');
       // Chỉ ghi nếu tác giả chưa gửi lại trong lúc đang lọc
-      await d.ref.update({ loc: { dat: !lyDo.length, lyDo, moc, banTu, at: TS.now() } }, { lastUpdateTime: d.updateTime });
+      await d.ref.update({ loc: { dat: !lyDo.length, lyDo, moc, banTu, pb: PB, at: TS.now() } }, { lastUpdateTime: d.updateTime });
       console.log('đã lọc', d.id, lyDo.length ? 'cần xem' : 'đạt');
       if (bat && !lyDo.length) await dangNgay();
     } catch (e) { console.error('chưa lọc được', d.id, e.message); }
