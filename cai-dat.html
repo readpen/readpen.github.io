@@ -42,7 +42,7 @@ async function delAcc(){
     await ME.reauthenticateWithPopup(new firebase.auth.GoogleAuthProvider());
     const ref=db.collection('tacgia').doc(ME.uid);
     for(const c of ['dangdoc','yeuthich','thongbao']){const r=await ref.collection(c).get();for(let i=0;i<r.docs.length;i+=400){const bt=db.batch();r.docs.slice(i,i+400).forEach(d=>bt.delete(d.ref));await bt.commit()}}
-    await ref.delete();await auth.currentUser.delete();location.href='index.html';
+    const bx=db.batch();bx.delete(ref.collection('rieng').doc('tuoi'));bx.delete(ref);await bx.commit();await auth.currentUser.delete();location.href='index.html';
   }catch(e){console.error(e);b.disabled=false;toast(e.code==='auth/popup-closed-by-user'?'Bạn chưa xác nhận đăng nhập lại.':'Chưa xóa được tài khoản: '+(e.code||e.message))}
 }
 </script></body></html>

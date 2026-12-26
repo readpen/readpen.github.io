@@ -25,6 +25,7 @@ service cloud.firestore {
     // Bị chặn = không viết/sửa được; hết hạn khoaDen thì tự mở lại. Vẫn đọc, thích, đọc dở bình thường.
     function notBlocked() {
       return signedIn()
+        && myProfile().get('daKiemTuoi', false) == true
         && (myProfile().trangthai_tacgia != 'bi_chan'
             || (myProfile().get('khoaDen', null) != null && myProfile().khoaDen < request.time));
     }
@@ -373,13 +374,43 @@ service cloud.firestore {
 
       allow read: if true;
 
-      // Đăng ký: bắt buộc đã xác nhận đủ 18 tuổi; không lưu email ở nơi ai cũng đọc được
+      // Lần đầu khai tuổi: phải có tài liệu rieng/tuoi hợp lệ (ghi cùng lô)
+      function lanDauKiemTuoi() {
+        return resource.data.get('daKiemTuoi', false) != true
+          && request.resource.data.get('daKiemTuoi', false) == true
+          && existsAfter(/databases/$(database)/documents/tacgia/$(userId)/rieng/tuoi);
+      }
+
+      // Ngày sinh: chỉ chính chủ (và chủ web) đọc; ghi một lần, phải đủ 18 tuổi theo giờ Việt Nam
+      match /rieng/{rid} {
+        function du18() {
+          let s = request.resource.data.ngaySinh;
+          let t = request.time + duration.value(7, 'h');
+          return s.year() >= 1900
+            && (t.year() * 10000 + t.month() * 100 + t.day())
+               - (s.year() * 10000 + s.month() * 100 + s.day()) >= 180000;
+        }
+        allow read: if selfDoc() || isChuWeb();
+        allow create: if rid == 'tuoi' && selfDoc()
+          && request.resource.data.keys().hasOnly(['ngaySinh', 'khaiAt'])
+          && request.resource.data.ngaySinh is timestamp
+          && request.resource.data.khaiAt == request.time
+          && du18();
+        allow update: if false;
+        // chỉ xóa cùng lúc xóa tài khoản, hoặc chủ web xóa để khai lại
+        allow delete: if (selfDoc() && !existsAfter(/databases/$(database)/documents/tacgia/$(userId)))
+          || chuWebVoi(userId);
+      }
+
+      // Đăng ký: bắt buộc đã khai tuổi đủ 18; không lưu email ở nơi ai cũng đọc được
       allow create: if selfDoc()
         && request.resource.data.vaitro == 'tac_gia'
         && request.resource.data.trangthai_tacgia == 'hoat_dong'
         && request.resource.data.captacgia == 'level_1'
         && request.resource.data.daXacNhan18 == true
         && request.resource.data.xacNhan18At == request.time
+        && request.resource.data.daKiemTuoi == true
+        && existsAfter(/databases/$(database)/documents/tacgia/$(userId)/rieng/tuoi)
         && !('email' in request.resource.data);
 
       // Đồng chủ web không sửa được hồ sơ của bất kỳ chủ web nào khác, không gắn nhãn chu_web cho ai
@@ -394,7 +425,8 @@ service cloud.firestore {
             && request.resource.data.get('soCanhBao', 0) == resource.data.get('soCanhBao', 0)
             && request.resource.data.get('hanhDongLogId', null) == resource.data.get('hanhDongLogId', null)
             && !('email' in request.resource.data)
-            && (!('username' in resource.data) || request.resource.data.username == resource.data.username)
+            && (!('username' in resource.data) || request.resource.data.username == resource.data.username || lanDauKiemTuoi())
+            && (request.resource.data.get('daKiemTuoi', false) == resource.data.get('daKiemTuoi', false) || lanDauKiemTuoi())
             && (!('ngayThamGia' in resource.data) || request.resource.data.ngayThamGia == resource.data.ngayThamGia)
             // tài khoản cũ chưa xác nhận 18 tuổi được bổ sung một lần; đã xác nhận thì không đổi
             && (('daXacNhan18' in resource.data && request.resource.data.daXacNhan18 == resource.data.daXacNhan18)

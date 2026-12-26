@@ -121,7 +121,7 @@ async function publishJourney(){
   const old=await ref.get();if(old.exists){published=true;show();alert('Tài khoản này đã có hành trình được xuất bản cho tác phẩm.');return}
   if(linked&&!storyDoc){const s=await db.collection('khotruyen').doc(d.truyenId).get();if(!s.exists)throw new Error('Không tìm thấy truyện chữ liên kết.');storyDoc=s.data()}
   addDisplayedLines();
-  const profileName=PROFILE?.butdanh||PROFILE?.ten||ME.displayName||'Độc giả ReadPen';
+  const profileName=PROFILE?.butdanh||'Độc giả ReadPen';
   if(journeyEvents.length>500||(d.nv||[]).length>50||way.length-1>500)throw new Error('Hành trình vượt giới hạn lưu trữ hiện tại (tối đa 500 sự kiện/bước và 50 nhân vật).');
   const journey={
    uid:ME.uid,tenNguoiChoi:String(profileName).slice(0,80),loaiTacPham:workType,tacPhamId:workId,
