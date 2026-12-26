@@ -4,6 +4,7 @@ const { execFileSync } = require('child_process');
 const { getState, setState } = require('./lib');
 const H = 3600e3, D = 24 * H;
 const TASKS = [ // [tên, tệp, chu kỳ tối thiểu]
+  ['loc', 'loc.js', 0],                  // mỗi lần chạy: gắn nhãn bài chờ duyệt
   ['hen-lich', 'hen-lich.js', 0],        // mỗi lần chạy (30 phút)
   ['thong-ke', 'thong-ke.js', 4 * H],    // khoảng 4 giờ
   ['xep-hang', 'xep-hang.js', 6 * H],    // khoảng 6 giờ
