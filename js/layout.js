@@ -25,8 +25,8 @@ ${lite?'<span style="flex:1"></span>':`${o.noSearch?'<span style="flex:1"></span
   paintAvatar();
 }
 function goSearch(q,tl,tt){const p=new URLSearchParams();p.set('q',(q||'').trim());if(tl)p.set('tl',tl);if(tt)p.set('tt',tt);p.set('p',1);location.href='tim-kiem.html?'+p}
-function needLogin(url){if(ME&&PROFILE&&PROFILE.daXacNhan18){location.href=url;return}sessionStorage.setItem('rp_pending',JSON.stringify({url}));openLogin()}
-const AV=()=>PROFILE&&String(PROFILE.anhdaidien||'').startsWith('http')?PROFILE.anhdaidien:ME.photoURL;
+function needLogin(url){if(ME&&PROFILE&&PROFILE.daKiemTuoi){location.href=url;return}sessionStorage.setItem('rp_pending',JSON.stringify({url}));openLogin()}
+const AV=()=>PROFILE&&String(PROFILE.anhdaidien||'').startsWith('http')?PROFILE.anhdaidien:'';
 function paintAvatar(){
   const a=$('#auth-area');if(!a)return;
   if(!ME){a.innerHTML='<button class="avatar-btn" id="av" aria-label="Đăng nhập"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7z"/></svg></button>';$('#av').onclick=e=>{e.stopPropagation();openLogin()};return}
@@ -48,24 +48,56 @@ function openLogin(){
   $('.x',m).onclick=()=>{sessionStorage.removeItem('rp_pending');closeModal()};
   $('#glogin').onclick=()=>auth.signInWithPopup(new firebase.auth.GoogleAuthProvider()).then(closeModal).catch(e=>{if(location.protocol==='file:')alert('Không đăng nhập được khi mở file trực tiếp. Hãy mở bằng địa chỉ https://');else if(e.code!=='auth/popup-closed-by-user')alert('Chưa đăng nhập được: '+e.code)});
 }
-function openAge(isNew){
-  const m=modal('<h3>Hoàn tất đăng ký</h3><label style="display:flex;gap:8px;text-align:left;font-size:14px"><input type="checkbox" id="age"> Tôi xác nhận đã đủ 18 tuổi</label><p style="font-size:12px">Khi tiếp tục, bạn đồng ý với <a href="dieu-khoan.html" style="color:#8a6a1f;text-decoration:underline">Điều khoản</a>.</p><button class="btn" id="agok" disabled>Tiếp tục</button> <button class="btn" id="agno" style="background:var(--line2);color:var(--text)">Hủy</button>');
-  $('#age',m).onchange=e=>$('#agok').disabled=!e.target.checked;
-  $('#agno').onclick=async()=>{await auth.signOut();closeModal()};
-  $('#agok').onclick=async()=>{$('#agok').disabled=true;try{await makeProfile(isNew);closeModal();paintAvatar();afterLogin()}catch(e){alert('Chưa lưu được hồ sơ: '+e.message);$('#agok').disabled=false}};
+// Kiểm tra tuổi: ngày sinh lưu ở tacgia/{uid}/rieng/tuoi (chỉ chính chủ đọc), hồ sơ công khai chỉ giữ cờ daKiemTuoi
+const homNay=()=>new Date(Date.now()+7*3600e3).toISOString().slice(0,10);
+// ds dạng yyyy-mm-dd; trả về số tuổi theo ngày Việt Nam, null nếu ngày không hợp lệ
+function tinhTuoi(ds){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(ds)||ds<'1900-01-01'||ds>homNay())return null;
+  const t=homNay().split('-').map(Number),s=ds.split('-').map(Number);
+  return Math.floor(((t[0]*10000+t[1]*100+t[2])-(s[0]*10000+s[1]*100+s[2]))/10000);
 }
-async function makeProfile(isNew){
-  const ref=db.collection('tacgia').doc(ME.uid);
-  if(!isNew){await ref.update({daXacNhan18:true,xacNhan18At:SV.serverTimestamp()});PROFILE={...PROFILE,daXacNhan18:true};return}
-  const base=(ME.email||'user').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'').slice(0,20)||'user';let u;
-  for(let i=0;i<8;i++){u=base+Math.floor(1000+Math.random()*9000);if((await db.collection('tacgia').where('username','==',u).limit(1).get()).empty)break}
-  PROFILE={butdanh:ME.displayName||'Tác giả',anhdaidien:ME.photoURL||'chua_co',gioithieutacgia:'',captacgia:'level_1',vaitro:'tac_gia',trangthai_tacgia:'hoat_dong',username:u,soCanhBao:0,caiDat:{tbChuongMoi:true,tbYeuThich:true,tbHeThong:true},daXacNhan18:true};
-  await ref.set({...PROFILE,ngayThamGia:SV.serverTimestamp(),xacNhan18At:SV.serverTimestamp()});
+async function openAge(isNew){
+  let coNgay=false;
+  try{coNgay=(await db.collection('tacgia').doc(ME.uid).collection('rieng').doc('tuoi').get()).exists}catch(e){console.warn('tuoi',e)}
+  const m=modal(`<h3>${isNew?'Hoàn tất đăng ký':'Xác minh độ tuổi'}</h3><p>ReadPen chỉ dành cho người từ đủ 18 tuổi.</p>
+<label style="display:block;text-align:left;font-size:14px;margin-bottom:10px">Bút danh (hiển thị công khai)<input id="agbd" maxlength="50" style="width:100%;box-sizing:border-box;padding:9px;margin-top:4px" value="${isNew?'':esc(PROFILE.butdanh||'')}"></label>
+${coNgay?'':`<label style="display:block;text-align:left;font-size:14px">Ngày sinh (không hiển thị cho người khác)<input type="date" id="agns" min="1900-01-01" max="${homNay()}" style="width:100%;box-sizing:border-box;padding:9px;margin-top:4px"></label>`}
+<p style="font-size:12px">Ngày sinh lưu một lần, không tự sửa được. Khi tiếp tục, bạn xác nhận thông tin là đúng và đồng ý với <a href="dieu-khoan.html" style="color:#8a6a1f;text-decoration:underline">Điều khoản</a>.</p><p id="agloi" role="alert" style="color:#c0392b"></p><button class="btn" id="agok">Tiếp tục</button> <button class="btn" id="agno" style="background:var(--line2);color:var(--text)">Hủy</button>`);
+  const loi=t=>$('#agloi',m).textContent=t;
+  $('#agno',m).onclick=async()=>{sessionStorage.removeItem('rp_pending');await auth.signOut();closeModal()};
+  $('#agok',m).onclick=async()=>{
+    const bd=$('#agbd',m).value.trim(),ns=coNgay?null:$('#agns',m).value;
+    if(bd.length<2)return loi('Bút danh cần ít nhất 2 ký tự.');
+    if(!coNgay){
+      const tuoi=tinhTuoi(ns);
+      if(tuoi===null)return loi('Vui lòng nhập đúng ngày sinh.');
+      if(tuoi<18){sessionStorage.removeItem('rp_pending');await auth.signOut();modal('<h3>Chưa thể đăng nhập</h3><p>ReadPen chỉ dành cho người từ đủ 18 tuổi. Bạn vẫn đọc được truyện mà không cần đăng nhập.</p><button class="btn" id="agdong">Đóng</button>');$('#agdong').onclick=closeModal;return}
+    }
+    $('#agok',m).disabled=true;
+    try{await makeProfile(isNew,bd,ns);closeModal();paintAvatar();document.dispatchEvent(new Event('rp-auth'));afterLogin()}
+    catch(e){console.error(e);loi('Chưa lưu được hồ sơ: '+(e.code||e.message));$('#agok',m).disabled=false}
+  };
+}
+async function makeProfile(isNew,butdanh,ngaySinh){
+  const ref=db.collection('tacgia').doc(ME.uid),bt=db.batch();
+  // username ngẫu nhiên, không lấy từ email
+  const taoUser=async()=>{let u;for(let i=0;i<8;i++){u='rp'+Math.floor(1e7+Math.random()*9e7);if((await db.collection('tacgia').where('username','==',u).limit(1).get()).empty)break}return u};
+  if(ngaySinh)bt.set(ref.collection('rieng').doc('tuoi'),{ngaySinh:TS.fromDate(new Date(ngaySinh+'T05:00:00Z')),khaiAt:SV.serverTimestamp()});
+  if(isNew){
+    const p={butdanh,anhdaidien:'chua_co',gioithieutacgia:'',captacgia:'level_1',vaitro:'tac_gia',trangthai_tacgia:'hoat_dong',username:await taoUser(),soCanhBao:0,caiDat:{tbChuongMoi:true,tbYeuThich:true,tbHeThong:true},daXacNhan18:true,daKiemTuoi:true};
+    bt.set(ref,{...p,ngayThamGia:SV.serverTimestamp(),xacNhan18At:SV.serverTimestamp()});
+    await bt.commit();PROFILE=p;return;
+  }
+  // Tài khoản cũ: bổ sung một lần, đồng thời gỡ thông tin lấy từ Google khỏi hồ sơ công khai
+  const up={butdanh,daKiemTuoi:true,username:await taoUser()};
+  if(!('daXacNhan18' in PROFILE)){up.daXacNhan18=true;up.xacNhan18At=SV.serverTimestamp()}
+  if(String(PROFILE.anhdaidien||'').includes('googleusercontent.com'))up.anhdaidien='chua_co';
+  bt.update(ref,up);await bt.commit();PROFILE={...PROFILE,...up,daXacNhan18:true};
 }
 function afterLogin(){const p=sessionStorage.getItem('rp_pending');if(p){sessionStorage.removeItem('rp_pending');location.href=JSON.parse(p).url}}
 auth.onAuthStateChanged(async u=>{
   ME=u;PROFILE=null;
-  if(u){try{const s=await db.collection('tacgia').doc(u.uid).get();if(s.exists){PROFILE=s.data();const gd=PROFILE.caiDat&&PROFILE.caiDat.giaoDien;if(gd&&gd!==RPTheme.mode())RPTheme.set(gd)}if(!s.exists||!PROFILE.daXacNhan18){paintAvatar();openAge(!s.exists);return}}catch(e){console.warn(e)}afterLogin()}
+  if(u){try{const s=await db.collection('tacgia').doc(u.uid).get();if(s.exists){PROFILE=s.data();const gd=PROFILE.caiDat&&PROFILE.caiDat.giaoDien;if(gd&&gd!==RPTheme.mode())RPTheme.set(gd)}if(!s.exists||!PROFILE.daKiemTuoi){paintAvatar();openAge(!s.exists);return}}catch(e){console.warn(e)}afterLogin()}
   paintAvatar();document.dispatchEvent(new Event('rp-auth'));
 });
 function coverHtml(t,url){const ok=url&&String(url).startsWith('http');return `<div class="cover">${ok?`<img src="${esc(url)}" alt="Bìa ${esc(t)}" loading="lazy" width="300" onerror="this.parentNode.innerHTML=LOGO">`:LOGO}</div>`}
