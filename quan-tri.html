@@ -35,9 +35,9 @@ details{border-top:1px solid var(--line2);padding:2px 0}details:first-of-type{bo
 mountLayout();
 const g=id=>document.getElementById(id),body=g('body');let CW=false,IG=false,GOC='',DS=[],R=[],started=false,tab='bc';
 const toast=t=>{const e=document.createElement('div');e.className='toast';e.textContent=t;document.body.appendChild(e);setTimeout(()=>e.remove(),3200)};
-const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1],['ink','Cài đặt Ink',1],['tt','Truyện tương tác'],['kho','Kho ảnh nhân vật'],['cw','Đồng chủ web',2]];
+const TABS=[['bc','Báo cáo'],['tr','Truyện'],['tg','Tác giả'],['kc','Kháng cáo'],['tl','Thể loại'],['hs','Thông báo hệ thống'],['yx','Yêu cầu xóa'],['nk','Nhật ký',1],['ad','Quản lý admin',1],['pen','Cài đặt Pen',1],['ink','Cài đặt Ink',1],['tt','Truyện tương tác'],['kho','Kho ảnh nhân vật'],['cw','Đồng chủ web',2],['loc','Từ khóa lọc',1]];
 // Khu vực hiển thị: [tên, mã thẻ theo thứ tự]; 'duyet' là liên kết sang trang hàng chờ
-const KHU=[['Kiểm duyệt',['duyet','bc','kc','yx']],['Nội dung',['tr','tt','tl','kho']],['Thành viên',['tg','hs']],['Pen và Ink',['pen','ink']],['Hệ thống',['ad','cw','nk']]];
+const KHU=[['Kiểm duyệt',['duyet','loc','bc','kc','yx']],['Nội dung',['tr','tt','tl','kho']],['Thành viên',['tg','hs']],['Pen và Ink',['pen','ink']],['Hệ thống',['ad','cw','nk']]];
 const laCW=u=>u===GOC||DS.includes(u),khoa=u=>!IG&&u===GOC;   // khoa: đồ của chủ web gốc, người khác không thao tác
 const ms=t=>t&&t.toMillis?t.toMillis():0,when=t=>t&&t.toDate?t.toDate().toLocaleString('vi-VN'):'';
 const me=()=>(PROFILE&&PROFILE.butdanh)||ME.displayName||'Admin';
@@ -271,5 +271,12 @@ V.ink=async()=>{
       });
       ma=db.collection('nhatky').doc().id;g('k_n').value='';g('k_l').value='';g('k_tc').value='';alert('Đã ghi.');
     }catch(e){alert('Chưa ghi được: '+(e.message||e.code))}finally{btn.disabled=false}};
+};
+// ---- Từ khóa lọc bài chờ duyệt ----
+V.loc=async()=>{
+  const x=(await db.collection('loc').doc('tukhoa').get()).data()||{};
+  body.innerHTML=`<div class="r fm"><label for="tk">Mỗi dòng một từ hoặc cụm từ. Bộ lọc phân biệt dấu, không phân biệt hoa thường.</label><textarea id="tk" rows="14">${esc((x.tu||[]).join('\n'))}</textarea><div class="bs"><button class="k" id="tkl">Lưu danh sách</button></div><p>Bài chờ duyệt được gắn nhãn trong khoảng 30 phút. Đợt này bộ lọc chưa tự đăng bài nào.</p></div>`;
+  g('tkl').onclick=async()=>{const tu=[...new Set(g('tk').value.split('\n').map(t=>t.trim()).filter(Boolean))];
+    try{await db.collection('loc').doc('tukhoa').set({tu,capNhatAt:SV.serverTimestamp()});toast('Đã lưu '+tu.length+' từ khóa.')}catch(e){toast('Chưa lưu được: '+(e.code||e.message))}};
 };
 </script></body></html>

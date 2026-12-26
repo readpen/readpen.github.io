@@ -11,8 +11,10 @@ document.addEventListener('rp-auth',()=>{if(started)return;if(!ME){ds.textConten
 async function tai(){
   try{L=(await db.collection('duyet').where('trangThai','==','cho').get()).docs.map(d=>({id:d.id,ref:d.ref,...d.data()}))}catch(e){ds.textContent='Chỉ chủ web và admin được xem trang này.';return}
   L.sort((a,b)=>a.guiAt.toMillis()-b.guiAt.toMillis());
-  ds.innerHTML=L.length?L.map((q,i)=>{const d=q.data,bia=String(d.biatruyen||'');return `<details class="c2" style="margin-bottom:10px"><summary><b>${esc(q.ten)}</b> · ${q.truyenId==='tt'?'Truyện tương tác':q.chuongId?esc(d.tenchuong):'Thông tin truyện'}${q.lich?' · hẹn '+q.lich.toDate().toLocaleString('vi-VN'):''}</summary>${q.truyenId==='tt'?xemTT(d):q.chuongId?sach(d.noidung):`<p>${esc(d.tentruyen)} (${esc(d.theloai)})</p><p>${esc(d.gioithieu)}</p>${bia.startsWith('https://')?`<img src="${esc(bia)}" alt="Bìa" style="width:140px">`:''}`}<p><button class="btn gold" data-ok="${i}">Duyệt</button> <button class="btn" data-no="${i}">Từ chối</button></p></details>`}).join(''):'Không có bài chờ duyệt.';
+  ds.innerHTML=L.length?L.map((q,i)=>{const d=q.data,bia=String(d.biatruyen||'');return `<details class="c2" style="margin-bottom:10px"><summary><b>${esc(q.ten)}</b> ${nhan(q)} · ${q.truyenId==='tt'?'Truyện tương tác':q.chuongId?esc(d.tenchuong):'Thông tin truyện'}${q.lich?' · hẹn '+q.lich.toDate().toLocaleString('vi-VN'):''}</summary>${q.loc&&q.loc.moc===q.guiAt.toMillis()&&!q.loc.dat?`<p><b>Cần xem:</b> ${esc(q.loc.lyDo.join('; '))}</p>`:''}${q.truyenId==='tt'?xemTT(d):q.chuongId?sach(d.noidung):`<p>${esc(d.tentruyen)} (${esc(d.theloai)})</p><p>${esc(d.gioithieu)}</p>${bia.startsWith('https://')?`<img src="${esc(bia)}" alt="Bìa" style="width:140px">`:''}`}<p><button class="btn gold" data-ok="${i}">Duyệt</button> <button class="btn" data-no="${i}">Từ chối</button></p></details>`}).join(''):'Không có bài chờ duyệt.';
 }
+// nhãn của bộ lọc (chỉ tính khi đúng bản đang chờ)
+function nhan(q){const l=q.loc;return !l||l.moc!==q.guiAt.toMillis()?'<small>[Chưa lọc]</small>':l.dat?'<small>[Đạt lọc]</small>':'<small>[Cần xem]</small>'}
 // hiện toàn bộ chữ và ảnh của truyện tương tác
 function xemTT(d){
   const anh=[...new Set(JSON.stringify(d).match(/https:\/\/res\.cloudinary\.com\/[^"\\]+/g)||[])];

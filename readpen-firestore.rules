@@ -1048,6 +1048,11 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Bộ lọc: danh sách từ khóa chỉ chủ web xem và sửa
+    match /loc/{id} {
+      allow read, write: if isChuWeb();
+    }
+
     // Mọi collection khác (admins, readerSettings, ...) mặc định bị khóa.
   }
 }
